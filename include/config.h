@@ -1,8 +1,9 @@
 #pragma once
 
 // ---------- WiFi (opzionale, serve solo per sincronizzare l'ora via NTP) ----------
-// Le credenziali stanno in include/secrets.h (non versionato, vedi secrets.example.h).
-// Senza quel file l'SSID e' vuoto e viene usata l'ora di compilazione.
+// Di norma si configura dal dispositivo (tasto centrale premuto 2 s). Le credenziali
+// qui sotto, in include/secrets.h (non versionato, vedi secrets.example.h), sono solo
+// un valore iniziale usato finche' non si salva una rete dal dispositivo.
 #if __has_include("secrets.h")
 #include "secrets.h"
 #else
