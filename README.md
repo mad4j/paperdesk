@@ -7,6 +7,7 @@ Mini stazione da scrivania per il tuo M5Paper (e-ink 4.7", touch). Una sola sche
 - **Grafici a barre** di temperatura e umidità: asse X = ore del giorno (0-24), per ogni ora la media di **ieri** (grigio chiaro) e di **oggi** (grigio scuro, l'ora corrente è la più scura), affiancate così non si sovrappongono. L'asse Y si adatta ai dati
 - Grafica in toni di grigio, con riquadri dai bordi arrotondati
 - **Livello della batteria**, con un fulmine quando è in carica
+- **Pannello di stato** in alto a destra: icona Wi-Fi (scura mentre il dispositivo è collegato, chiara e barrata se il WiFi non è configurato o l'ultima sincronizzazione è fallita) e, sotto, l'icona di sincronizzazione dell'orologio, visibile solo mentre sincronizza
 
 Lo storico è un campione ogni 10 minuti e viene salvato in memoria ogni ora, quindi sopravvive a un riavvio. A mezzanotte "oggi" diventa "ieri".
 

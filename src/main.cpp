@@ -11,8 +11,6 @@
 
 static const int W = 960;
 static const int H = 540;
-static const int SYNC_ICON_X = 270;  // centro dell'icona di sincronizzazione
-static const int SYNC_ICON_Y = 40;
 bool syncing = false;
 static const int SAVE_EVERY = 6;  // salva lo storico in NVS ogni N campioni
 
@@ -170,6 +168,8 @@ void setRtcFromCompileTime() {
 // Credenziali WiFi: salvate in NVS dalla configurazione sul dispositivo.
 String wifiSsid;
 String wifiPass;
+bool wifiLinked = false;  // collegato alla rete (solo durante la sincronizzazione)
+bool lastSyncOk = true;   // esito dell'ultima sincronizzazione
 
 void loadWifi() {
   wifiSsid = prefs.getString("ssid", "");
@@ -186,6 +186,8 @@ bool syncTimeNtp() {
   while (WiFi.status() != WL_CONNECTED && millis() - t0 < 15000) delay(200);
 
   if (WiFi.status() == WL_CONNECTED) {
+    wifiLinked = true;
+    render();  // mostra l'icona Wi-Fi attiva
     configTzTime(TZ_INFO, "pool.ntp.org", "time.google.com");
     struct tm ti;
     if (getLocalTime(&ti, 10000)) {
@@ -193,6 +195,7 @@ bool syncTimeNtp() {
       ok = true;
     }
   }
+  wifiLinked = false;
   WiFi.disconnect(true);
   WiFi.mode(WIFI_OFF);
   return ok;
@@ -211,6 +214,7 @@ bool ensureTime() {
 uint32_t nextSyncMs = 0;
 
 void scheduleSync(bool ok) {
+  lastSyncOk = ok;
   nextSyncMs = millis() + (ok ? CLOCK_SYNC_HOURS * 3600000UL : 3600000UL);
 }
 
@@ -351,11 +355,33 @@ void drawSyncGlyph(int cx, int cy, uint8_t color) {
   }
 }
 
-// L'icona compare solo mentre l'orologio si sta sincronizzando.
-void drawSyncIcon(int cx, int cy) {
-  if (!syncing) return;
-  canvas.fillRoundRect(cx - 21, cy - 21, 42, 42, 10, C_TEXT);
-  drawSyncGlyph(cx, cy, 0);
+// Glifo Wi-Fi (punto e tre archi) con il punto in (cx, cy); barrato se `off`.
+void drawWifiGlyph(int cx, int cy, uint8_t color, bool off) {
+  canvas.fillCircle(cx, cy, 3, color);
+  for (int r = 10; r <= 26; r += 8) {
+    for (float a = 225 * DEG_TO_RAD; a <= 315 * DEG_TO_RAD; a += 0.05f) {
+      canvas.fillCircle(cx + lroundf(r * cosf(a)), cy + lroundf(r * sinf(a)), 2, color);
+    }
+  }
+  if (off) {  // barra con un bordo chiaro per staccarla dagli archi
+    canvas.drawLine(cx - 18, cy - 30, cx + 18, cy + 6, 6, C_PANEL);
+    canvas.drawLine(cx - 18, cy - 30, cx + 18, cy + 6, 3, C_TEXT_SOFT);
+  }
+}
+
+// Pannello di stato in alto a destra: Wi-Fi (scuro mentre e' collegato, chiaro
+// e barrato se non configurato o se l'ultima sincronizzazione e' fallita) e,
+// sotto, l'icona di sincronizzazione dell'orologio, visibile solo mentre sincronizza.
+void drawStatusPanel(int px, int pw) {
+  const int cx = px + pw / 2;
+  bool off = wifiSsid.length() == 0 || !lastSyncOk;
+  uint8_t color = wifiLinked ? C_TEXT : (off ? C_BAR_PREV : C_TEXT_SOFT);
+  drawWifiGlyph(cx, 50, color, off && !wifiLinked);
+
+  if (syncing) {
+    canvas.fillRoundRect(cx - 21, 71, 42, 42, 10, C_TEXT);
+    drawSyncGlyph(cx, 92, 0);
+  }
 }
 
 // Valore e etichetta della batteria, come per temperatura e umidita'; il
@@ -376,12 +402,13 @@ void drawHeader() {
 
   char buf[48];
 
-  drawPanel(15, 8, 290, 112);
-  drawPanel(315, 8, 235, 112);
-  drawPanel(560, 8, 170, 112);
-  drawPanel(740, 8, 205, 112);
+  drawPanel(15, 8, 260, 112);
+  drawPanel(285, 8, 215, 112);
+  drawPanel(510, 8, 170, 112);
+  drawPanel(690, 8, 170, 112);
+  drawPanel(870, 8, 75, 112);
 
-  drawSyncIcon(SYNC_ICON_X, SYNC_ICON_Y);
+  drawStatusPanel(870, 75);
 
   // ora e data
   snprintf(buf, sizeof(buf), "%02d:%02d", (int)t.hour, (int)t.min);
@@ -393,14 +420,14 @@ void drawHeader() {
 
   // temperatura e umidita' correnti
   snprintf(buf, sizeof(buf), "%.1f", curTemp);
-  drawValue(buf, "\u00B0C", 335, 16);
+  drawValue(buf, "\u00B0C", 305, 16);
   snprintf(buf, sizeof(buf), "%.0f", curHum);
-  drawValue(buf, "%", 580, 16);
+  drawValue(buf, "%", 530, 16);
 
-  drawText("Temperatura", 335, 82, TL_DATUM, FS_LABEL, C_TEXT_SOFT, C_PANEL);
-  drawText("Umidit\u00E0", 580, 82, TL_DATUM, FS_LABEL, C_TEXT_SOFT, C_PANEL);
+  drawText("Temperatura", 305, 82, TL_DATUM, FS_LABEL, C_TEXT_SOFT, C_PANEL);
+  drawText("Umidit\u00E0", 530, 82, TL_DATUM, FS_LABEL, C_TEXT_SOFT, C_PANEL);
 
-  drawBattery(740);
+  drawBattery(690);
 }
 // Media oraria di una serie (24 valori); NO_DATA se nell'ora non ci sono campioni.
 void hourlyAverage(const int16_t* data, float* out) {
