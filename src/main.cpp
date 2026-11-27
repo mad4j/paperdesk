@@ -167,14 +167,13 @@ void setRtcFromCompileTime() {
   setRtcFromTm(ti);
 }
 
-// Credenziali WiFi: salvate in NVS dalla configurazione sul dispositivo; se
-// assenti valgono quelle di compilazione (secrets.h).
+// Credenziali WiFi: salvate in NVS dalla configurazione sul dispositivo.
 String wifiSsid;
 String wifiPass;
 
 void loadWifi() {
-  wifiSsid = prefs.getString("ssid", WIFI_SSID);
-  wifiPass = prefs.getString("pass", WIFI_PASS);
+  wifiSsid = prefs.getString("ssid", "");
+  wifiPass = prefs.getString("pass", "");
 }
 
 bool syncTimeNtp() {

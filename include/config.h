@@ -1,15 +1,7 @@
 #pragma once
 
-// ---------- WiFi (opzionale, serve solo per sincronizzare l'ora via NTP) ----------
-// Di norma si configura dal dispositivo (tasto centrale premuto 2 s). Le credenziali
-// qui sotto, in include/secrets.h (non versionato, vedi secrets.example.h), sono solo
-// un valore iniziale usato finche' non si salva una rete dal dispositivo.
-#if __has_include("secrets.h")
-#include "secrets.h"
-#else
-#define WIFI_SSID ""
-#define WIFI_PASS ""
-#endif
+// Il WiFi non si imposta qui: si configura dal dispositivo (tasto centrale premuto 2 s)
+// e le credenziali restano salvate in memoria sul M5Paper.
 
 // Fuso orario POSIX (default: Italia, ora legale automatica)
 #define TZ_INFO "CET-1CEST,M3.5.0,M10.5.0/3"

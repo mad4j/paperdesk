@@ -23,7 +23,7 @@ Installa il pacchetto schede **M5Stack** e la libreria **M5EPD**, scegli la sche
 
 ## Configurazione (`include/config.h`)
 - **Configurazione WiFi sul dispositivo:** tieni premuto il tasto centrale per 2 secondi (al primo avvio senza credenziali si apre da sola, una volta). Il M5Paper crea la rete `PaperDesk` con una password casuale mostrata sullo schermo (c'è anche un QR code per collegarsi dal telefono): si apre la pagina di configurazione (o vai su `192.168.4.1`), scegli la tua rete e inserisci la password. Le credenziali restano salvate in memoria anche dopo un riavvio; dalla stessa pagina si può dimenticare la rete. Dopo 5 minuti senza azioni, o premendo il tasto centrale, la configurazione si chiude.
-- `WIFI_SSID` / `WIFI_PASS` (in `include/secrets.h`, non versionato: copia `include/secrets.example.h`): facoltativi, valgono solo finché non salvi una rete dal dispositivo. Con il WiFi impostato l'ora si sincronizza via NTP all'avvio e poi automaticamente ogni `CLOCK_SYNC_HOURS` ore (se fallisce, riprova dopo un'ora); durante la sincronizzazione compare un'icona nel riquadro dell'orologio. Senza WiFi viene usata l'ora di compilazione.
+- Con il WiFi configurato l'ora si sincronizza via NTP all'avvio e poi automaticamente ogni `CLOCK_SYNC_HOURS` ore (se fallisce, riprova dopo un'ora); durante la sincronizzazione compare un'icona nel riquadro dell'orologio. Senza WiFi viene usata l'ora di compilazione.
 - `CLOCK_SYNC_HOURS`: ogni quante ore risincronizzare l'orologio.
 - `BATTERY_CHARGING_MV` / `BATTERY_RISE_MV`: soglie per dedurre lo stato "in carica" dalla tensione.
 - `TZ_INFO`: fuso orario (default Italia con ora legale).
