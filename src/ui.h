@@ -3,6 +3,9 @@
 // Ridisegna lo schermo e lo aggiorna. Con `full` fa un refresh completo.
 void render(bool full = false);
 
+// Schermata di batteria scarica, lasciata sul display quando il dispositivo si spegne.
+void renderBatteryEmpty();
+
 // Altezza della fascia in alto occupata dalla barra di stato.
 constexpr int HEADER_H = 128;
 

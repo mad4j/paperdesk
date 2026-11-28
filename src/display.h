@@ -22,6 +22,7 @@ constexpr uint16_t FS_TIME = 90;
 constexpr uint16_t FS_VALUE = 60;
 constexpr uint16_t FS_UNIT = FS_VALUE / 2;
 constexpr uint16_t FS_DECIMAL = FS_VALUE * 2 / 3;  // cifra dopo il punto decimale
+constexpr uint16_t FS_PCT = 16;                    // simbolo % della probabilita' di pioggia
 constexpr uint16_t FS_TITLE = 28;
 constexpr uint16_t FS_DATE = 26;
 constexpr uint16_t FS_LABEL = 22;

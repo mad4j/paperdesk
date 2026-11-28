@@ -42,6 +42,10 @@
 #define LOW_BATTERY_PCT 15
 #define LOW_BATTERY_REFRESH_MIN 5
 
+// Sotto questa percentuale (e non in carica) compare un avviso e il dispositivo si spegne,
+// per non scaricare del tutto la batteria (0 = disattivata). Va ricaricato per riaccenderlo.
+#define CRITICAL_BATTERY_PCT 3
+
 // Modalita' notte: dalle NIGHT_START_HOUR alle NIGHT_END_HOUR lo schermo si aggiorna solo
 // ogni NIGHT_REFRESH_MIN minuti (0 = disattivata). Conviene un divisore di 60 che
 // divida anche gli orari di inizio e fine, cosi' si cambia modalita' a un aggiornamento.

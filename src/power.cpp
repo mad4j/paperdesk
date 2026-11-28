@@ -10,16 +10,45 @@ static bool anyButtonDown() {
          digitalRead(M5EPD_KEY_RIGHT_PIN) == LOW;
 }
 
+// getBatteryVoltage() fa gia' la media di 8 campioni; se ne mediano altre 4 letture
+// per attenuare i disturbi.
+static int batteryMv() {
+  uint32_t sum = 0;
+  const int reads = 4;
+  for (int i = 0; i < reads; i++) {
+    sum += M5.getBatteryVoltage();
+    if (i < reads - 1) delay(2);
+  }
+  return (int)(sum / reads);
+}
+
+// Curva di scarica tipica di una LiPo (la tensione cala poco a meta' carica e molto agli
+// estremi), con gli estremi della scala di lettura del M5Paper: 3300 mV = 0%, 4350 mV = 100%.
+static const struct { int16_t mv; uint8_t pct; } BATTERY_CURVE[] = {
+    {3300, 0},  {3684, 5},  {3774, 10}, {3819, 20}, {3865, 30}, {3898, 40},
+    {3944, 50}, {3977, 60}, {4068, 70}, {4147, 80}, {4248, 90}, {4350, 100},
+};
+
+static int pctFromMv(int mv) {
+  const int n = sizeof(BATTERY_CURVE) / sizeof(BATTERY_CURVE[0]);
+  if (mv <= BATTERY_CURVE[0].mv) return 0;
+  if (mv >= BATTERY_CURVE[n - 1].mv) return 100;
+  int i = 1;
+  while (mv > BATTERY_CURVE[i].mv) i++;
+  int dmv = BATTERY_CURVE[i].mv - BATTERY_CURVE[i - 1].mv;
+  int dp = BATTERY_CURVE[i].pct - BATTERY_CURVE[i - 1].pct;
+  return BATTERY_CURVE[i - 1].pct + (mv - BATTERY_CURVE[i - 1].mv) * dp / dmv;
+}
+
 int batteryPct() {
-  int mv = (int)M5.getBatteryVoltage();
-  int p = (mv - 3300) * 100 / (4350 - 3300);
-  return constrain(p, 0, 100);
+  return pctFromMv(batteryMv());
 }
 
 // Lo stato che deve sopravvivere al deep sleep sta in memoria RTC (RTC_DATA_ATTR);
 // senza deep sleep e' semplice RAM.
 RTC_DATA_ATTR bool charging = false;
 RTC_DATA_ATTR bool lowBattery = false;
+static RTC_DATA_ATTR int criticalStreak = 0;
 
 // L'M5Paper non espone lo stato di carica: lo si deduce dalla tensione. In carica
 // se e' molto alta (alimentazione USB) oppure se sale rispetto a pochi minuti fa;
@@ -29,7 +58,7 @@ void updateCharging() {
   static RTC_DATA_ATTR int hist[N];
   static RTC_DATA_ATTR int count = 0;
 
-  int mv = (int)M5.getBatteryVoltage();
+  int mv = batteryMv();
   if (count == N) {
     int delta = mv - hist[0];
     if (delta >= BATTERY_RISE_MV) charging = true;
@@ -40,7 +69,24 @@ void updateCharging() {
     hist[count++] = mv;
   }
   if (mv >= BATTERY_CHARGING_MV) charging = true;
-  lowBattery = !charging && batteryPct() < LOW_BATTERY_PCT;
+  int pct = pctFromMv(mv);
+  lowBattery = !charging && pct < LOW_BATTERY_PCT;
+
+  // Livello critico: serve lo storico completo (altrimenti la ricarica non e' ancora
+  // riconoscibile) e due letture consecutive, per non reagire a un calo momentaneo.
+  bool critical = CRITICAL_BATTERY_PCT > 0 && !charging && count == N &&
+                  pct < CRITICAL_BATTERY_PCT;
+  criticalStreak = critical ? min(criticalStreak + 1, 100) : 0;
+}
+
+bool criticalBattery() {
+  return criticalStreak >= 2;
+}
+
+void powerOff() {
+  M5.shutdown();
+  delay(1000);  // con l'alimentazione USB il dispositivo potrebbe restare acceso
+  criticalStreak = 0;
 }
 
 void powerInit() {

@@ -4,6 +4,12 @@
 
 // Previsione di oggi come codice meteo WMO (0 sereno ... 99 temporale); -1 = sconosciuta.
 extern int weatherCode;
+// Temperature minima e massima di oggi (gradi arrotondati) e probabilita' di pioggia (%).
+// WEATHER_TEMP_UNKNOWN / -1 = sconosciute.
+constexpr int WEATHER_TEMP_UNKNOWN = 1000;
+extern int weatherTempMax;
+extern int weatherTempMin;
+extern int weatherRainPct;
 extern int32_t minutesToWeather;  // minuti prima del prossimo aggiornamento
 
 // Legge dalla NVS l'ultima previsione salvata (richiede storageBegin()).

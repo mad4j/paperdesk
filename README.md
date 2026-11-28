@@ -7,7 +7,7 @@ Mini stazione da scrivania per il tuo M5Paper (e-ink 4.7"). Un'unica schermata c
 ### Barra in alto
 - **Ora** (RTC interno) nella barra in alto e **data completa** come titolo del calendario
 - **Temperatura e umidità correnti** (sensore SHT30; non si tiene storico). La cifra decimale della temperatura è più piccola
-- **Previsione meteo di oggi**: icona (sereno, parzialmente nuvoloso, coperto, nebbia, pioggia, neve, temporale). Dati da [Open-Meteo](https://open-meteo.com/) (gratuito, senza chiave). La posizione si ricava dall'indirizzo IP (ipwho.is) all'avvio e quando cambiano le impostazioni di rete. La previsione si aggiorna ogni `WEATHER_REFRESH_HOURS` ore e dopo mezzanotte; l'ultima resta salvata in memoria
+- **Previsione meteo di oggi**: icona (sereno, parzialmente nuvoloso, coperto, nebbia, pioggia, neve, temporale), temperatura massima e minima e probabilità di pioggia. Dati da [Open-Meteo](https://open-meteo.com/) (gratuito, senza chiave). La posizione si ricava dall'indirizzo IP (ipwho.is) all'avvio e quando cambiano le impostazioni di rete. La previsione si aggiorna ogni `WEATHER_REFRESH_HOURS` ore e dopo mezzanotte; l'ultima resta salvata in memoria
 - **Batteria**: icona compatta in alto nel riquadro, con il livello di carica e un fulmine quando è in carica
 - **Stato**: sotto la batteria, l'icona Wi-Fi (scura mentre il dispositivo è collegato, chiara e barrata se il WiFi non è configurato o l'ultima sincronizzazione è fallita) e l'icona di un orologio, sempre visibile: scura mentre l'ora si sincronizza (solo con `SHOW_SYNC_PROGRESS` a 1), chiara altrimenti
 
@@ -48,15 +48,26 @@ Installa il pacchetto schede **M5Stack** e la libreria **M5EPD**, scegli la sche
 - `TZ_INFO`: fuso orario (default Italia con ora legale).
 - `TEMP_OFFSET`: correzione della temperatura (il sensore interno legge un po' alto).
 - Risparmio energetico: `CPU_FREQ_MHZ` (frequenza CPU, default 80), `DEEP_SLEEP` (tra un minuto e l'altro l'ESP32 si spegne quasi del tutto e si risveglia da solo o con la ghiera laterale G37/G39; il tasto centrale non può svegliarlo, quindi per la configurazione WiFi premi un tasto della ghiera e, entro 8 secondi, tieni premuto il tasto centrale per 2 secondi), `LIGHT_SLEEP` (alternativa meno spinta, usata se `DEEP_SLEEP` è 0), `EPD_STANDBY` (controller e-ink in standby tra gli aggiornamenti). Sotto `LOW_BATTERY_PCT` e non in carica l'orologio si aggiorna ogni `LOW_BATTERY_REFRESH_MIN` minuti e si saltano sincronizzazione NTP, meteo e download della citazione. Se qualcosa non va, metti a `0` `DEEP_SLEEP`, `LIGHT_SLEEP` o `EPD_STANDBY`. Touch, SD e seriale sono tenuti spenti.
+- Batteria: la percentuale deriva dalla tensione con una curva di scarica tipica delle LiPo (`BATTERY_CURVE` in `src/power.cpp`). Sotto `CRITICAL_BATTERY_PCT` (default 3, `0` la disattiva) e non in carica, per due minuti di fila, compare "Batteria scarica" e il dispositivo si spegne per non scaricare del tutto la cella; l'e-ink conserva l'avviso. Per riaccenderlo collega l'USB e premi l'interruttore. Il controllo parte dopo 5 minuti dall'accensione, il tempo di riconoscere la ricarica.
 - Modalità notte: dalle `NIGHT_START_HOUR` alle `NIGHT_END_HOUR` lo schermo si aggiorna solo ogni `NIGHT_REFRESH_MIN` minuti (default 23–6, ogni 15; `0` la disattiva). `FULL_REFRESH_EVERY`: ogni quanti aggiornamenti fare il refresh completo anti-ombre.
 - Rete: ora, citazione e meteo, quando scadono insieme, usano un'unica connessione WiFi. Canale e BSSID dell'ultima connessione sono salvati per saltare la scansione; durante la connessione la CPU sale a `NET_CPU_FREQ_MHZ` e la potenza di trasmissione è `WIFI_TX_POWER` (se non basta si riprova alla massima). `SHOW_SYNC_PROGRESS` a `1` mostra le icone di sincronizzazione durante l'aggiornamento dell'ora (un aggiornamento dello schermo in più).
 - Il database delle citazioni è tenuto in flash (LittleFS): la citazione del giorno si sceglie senza rete e il sito si ricontrolla (con ETag) ogni `FORTUNE_REVALIDATE_DAYS` giorni.
 - Il timer di risveglio del deep sleep viene calibrato da solo, per non restare svegli ad aspettare il cambio di minuto.
 - `WEATHER_LAT` / `WEATHER_LON`: coordinate di riserva per il meteo (default Roma), usate finché la geolocalizzazione da IP non riesce; `WEATHER_REFRESH_HOURS`: ogni quante ore aggiornare la previsione (default 12, la previsione è quella del giorno). `FORTUNE_URL`: database delle citazioni.
 
+## Calibrazione della batteria
+La percentuale è un'approssimazione: i valori di `BATTERY_CURVE` sono tipici, non misurati sul tuo esemplare. Se non ti convince (per esempio mostra 100% troppo a lungo o si spegne con carica residua):
+1. In `src/power.cpp` aggiungi temporaneamente `Serial.begin(115200);` in `powerInit()` e `Serial.println(mv);` in `updateCharging()` (dopo `int mv = batteryMv();`), poi apri il monitor seriale (`pio device monitor`).
+2. **Carica piena:** carica fino a spegnimento della ricarica, scollega l'USB e annota la tensione dopo qualche minuto. Se è molto diversa da 4350, aggiorna l'ultimo punto (100%) e rapporta gli altri.
+3. **Carica vuota:** lascia scaricare (a batteria USB scollegata) fino all'avviso di batteria scarica e annota l'ultima tensione: è il punto 0%, oggi 3300 mV.
+4. Con più letture a carica intermedia (ogni ora circa) adatta i punti intermedi, quindi rimuovi le righe di debug.
+5. Aggiorna anche `BATTERY_CHARGING_MV` in `include/config.h` se, con l'USB collegato, la tensione supera sempre il valore attuale.
+
+La batteria si legge a riposo: la tensione cala sotto carico (WiFi, aggiornamento dello schermo), quindi misura sempre a dispositivo in attesa.
+
 ## Note
 - Il testo usa il font TrueType **Lato Bold** ([fonts/Lato-Bold.ttf](fonts/Lato-Bold.ttf), licenza SIL OFL in [fonts/OFL.txt](fonts/OFL.txt)), incorporato nel firmware tramite `board_build.embed_files`. È antialiasato: i bordi dei caratteri sfumano sui 16 livelli di grigio dell'e-ink, e gli accenti e il simbolo ° sono supportati. Se il font non si carica, l'app ripiega sul font a bitmap.
 - L'e-ink si aggiorna in modo parziale per essere veloce; ogni `FULL_REFRESH_EVERY` aggiornamenti viene fatto un refresh completo per togliere le "ombre". Ogni minuto si ridisegna e si trasferisce allo schermo solo la barra in alto (ora, temperatura, umidità, meteo, batteria): calendario e citazione si ridisegnano al cambio di giorno, con una nuova citazione o dopo la configurazione WiFi. Dopo un risveglio dal deep sleep si creano solo i corpi del font usati dalla barra, così il ciclo del minuto è più breve e consuma meno.
 
 ## Idee per estenderlo
-Temperature minima e massima nel riquadro meteo.
+Indicatore di dati vecchi, storico del sensore, impostazioni dal portale WiFi.

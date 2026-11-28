@@ -9,6 +9,9 @@
 #include "timekeeping.h"
 
 RTC_DATA_ATTR int weatherCode = -1;
+RTC_DATA_ATTR int weatherTempMax = WEATHER_TEMP_UNKNOWN;
+RTC_DATA_ATTR int weatherTempMin = WEATHER_TEMP_UNKNOWN;
+RTC_DATA_ATTR int weatherRainPct = -1;
 RTC_DATA_ATTR int32_t minutesToWeather = 0;
 
 // Posizione usata per la previsione: ricavata dall'indirizzo IP e salvata in NVS.
@@ -19,6 +22,9 @@ static RTC_DATA_ATTR bool geoPending = false;
 
 void weatherInit() {
   weatherCode = prefs.getInt("wcode", -1);
+  weatherTempMax = prefs.getInt("wtmax", WEATHER_TEMP_UNKNOWN);
+  weatherTempMin = prefs.getInt("wtmin", WEATHER_TEMP_UNKNOWN);
+  weatherRainPct = prefs.getInt("wrain", -1);
   geoLat = prefs.getFloat("glat", WEATHER_LAT);
   geoLon = prefs.getFloat("glon", WEATHER_LON);
 }
@@ -88,19 +94,34 @@ bool weatherRefresh() {
 
     if (geoPending && locateByIp(client)) geoPending = false;
 
-    char url[200];
+    char url[280];
     snprintf(url, sizeof(url),
              "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
-             "&daily=weather_code&timezone=auto&forecast_days=1",
+             "&daily=weather_code,temperature_2m_max,temperature_2m_min,"
+             "precipitation_probability_max&timezone=auto&forecast_days=1",
              (double)geoLat, (double)geoLon);
     HTTPClient http;
     http.setTimeout(15000);
     if (http.begin(client, url)) {
       int code;
-      if (http.GET() == HTTP_CODE_OK && parseCode(http.getString(), code)) {
-        weatherCode = code;
-        prefs.putInt("wcode", code);
-        ok = true;
+      if (http.GET() == HTTP_CODE_OK) {
+        String body = http.getString();
+        if (parseCode(body, code)) {
+          weatherCode = code;
+          prefs.putInt("wcode", code);
+          // gli altri valori sono facoltativi (la probabilita' puo' essere null)
+          float v;
+          weatherTempMax = parseNumber(body, "\"temperature_2m_max\":[", v)
+                               ? (int)lroundf(v) : WEATHER_TEMP_UNKNOWN;
+          weatherTempMin = parseNumber(body, "\"temperature_2m_min\":[", v)
+                               ? (int)lroundf(v) : WEATHER_TEMP_UNKNOWN;
+          weatherRainPct = parseNumber(body, "\"precipitation_probability_max\":[", v)
+                               ? constrain((int)lroundf(v), 0, 100) : -1;
+          prefs.putInt("wtmax", weatherTempMax);
+          prefs.putInt("wtmin", weatherTempMin);
+          prefs.putInt("wrain", weatherRainPct);
+          ok = true;
+        }
       }
       http.end();
     }

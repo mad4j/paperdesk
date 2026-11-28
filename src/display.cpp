@@ -20,7 +20,7 @@ static void createRenders(bool all) {
       {FS_TIME, 16, true},    {FS_VALUE, 32, true},    {FS_TITLE, 64, false},
       {FS_DATE, 64, true},    {FS_LABEL, 64, true},    {FS_SMALL, 64, false},
       {FS_UNIT, 16, true},    {FS_QUOTE_L, 48, false}, {FS_QUOTE_M, 48, false},
-      {FS_QUOTE_S, 48, false}, {FS_DECIMAL, 16, true}};
+      {FS_QUOTE_S, 48, false}, {FS_DECIMAL, 16, true}, {FS_PCT, 8, true}};
   // alcune dimensioni coincidono (es. testo della data e citazione piccola): un corpo
   // gia' creato si salta, perche' createRender() fallirebbe e farebbe ripiegare
   // tutta l'app sul font a bitmap

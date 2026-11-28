@@ -7,6 +7,14 @@ int batteryPct();
 extern bool charging;
 extern bool lowBattery;  // batteria scarica e non in carica: modalita' risparmio
 
+// true se la batteria e' sotto CRITICAL_BATTERY_PCT, non in carica, per due letture di fila
+// (dopo updateCharging()): va spento il dispositivo per non scaricare del tutto la cella.
+bool criticalBattery();
+
+// Spegne il dispositivo (l'e-ink conserva l'immagine). Con l'alimentazione USB puo'
+// tornare: in quel caso si prosegue normalmente.
+void powerOff();
+
 // Ogni quanti minuti aggiornare lo schermo all'orario `t`: 1, o di piu' con batteria
 // scarica o di notte (config.h).
 int refreshEveryMin(const rtc_time_t& t);

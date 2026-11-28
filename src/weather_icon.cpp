@@ -5,7 +5,7 @@
 #include "weather.h"
 #include "display.h"
 
-constexpr int ICON_SCALE = 170;  // percentuale: 100 = ~48 px, 170 = ~82 px
+constexpr int ICON_SCALE = 200;  // percentuale: 100 = ~48 px, 200 = ~96 px
 
 static int s(int v) { return (v * ICON_SCALE + (v < 0 ? -50 : 50)) / 100; }
 static int thick() { return max(3, s(3)); }

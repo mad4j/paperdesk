@@ -21,6 +21,16 @@ void render(bool full) {
   pushScreen(full);
 }
 
+void renderBatteryEmpty() {
+  ensureAllFonts();
+  canvas.fillCanvas(0);
+  drawText("Batteria scarica", W / 2, H / 2 - 40, MC_DATUM, FS_TIME, C_TEXT, 0);
+  drawText("Collega il cavo USB per ricaricare", W / 2, H / 2 + 50, MC_DATUM, FS_VALUE / 2,
+           C_TEXT_SOFT, 0);
+  drawnDay = 0;  // al riavvio calendario e citazione vanno ridisegnati
+  pushScreen(true);
+}
+
 void renderHeader(bool full) {
   // cambio di giorno (o schermo mai disegnato): calendario e citazione vanno rifatti
   if (drawnDay != currentDay()) {

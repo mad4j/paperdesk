@@ -48,8 +48,8 @@ static void drawWifiGlyph(int cx, int cy, uint8_t color, bool off) {
 static void drawStatusIcons(int cx) {
   bool off = wifiSsid.length() == 0 || !lastSyncOk;
   uint8_t wifiColor = wifiLinked ? C_TEXT : (off ? C_BAR_PREV : C_TEXT_SOFT);
-  drawWifiGlyph(cx - 30, 98, wifiColor, off && !wifiLinked);
-  drawClockGlyph(cx + 30, 86, syncing ? C_TEXT : C_BAR_PREV);
+  drawWifiGlyph(cx - 22, 98, wifiColor, off && !wifiLinked);
+  drawClockGlyph(cx + 22, 86, syncing ? C_TEXT : C_BAR_PREV);
 }
 
 // Batteria: icona compatta con il livello di carica (e il fulmine al centro quando
@@ -90,6 +90,30 @@ static void drawTemperature(float temp, int x, int y) {
   drawText("\u00B0C", x + w + wf + 6, y + topShift, TL_DATUM, FS_UNIT, C_TEXT, C_PANEL);
 }
 
+// Riquadro meteo: icona grande a sinistra, a destra in colonna (allineati a destra)
+// massima, minima e probabilita' di pioggia.
+static void drawWeather(int x) {
+  const int ix = x + 63, right = x + 182;
+  drawWeatherIcon(ix, 70, weatherCode, C_TEXT);
+  char buf[16];
+  if (weatherTempMax != WEATHER_TEMP_UNKNOWN) {
+    snprintf(buf, sizeof(buf), "%d\u00B0", weatherTempMax);
+    drawText(buf, right, 16, TR_DATUM, FS_DATE, C_TEXT, C_PANEL);
+  }
+  if (weatherTempMin != WEATHER_TEMP_UNKNOWN) {
+    snprintf(buf, sizeof(buf), "%d\u00B0", weatherTempMin);
+    drawText(buf, right, 49, TR_DATUM, FS_DATE, C_TEXT_SOFT, C_PANEL);
+  }
+  if (weatherRainPct >= 0) {
+    // come l'umidita': cifre normali e simbolo % piccolo, allineato in alto
+    const int unitW = 16;
+    drawText("%", right, 82 + (FS_DATE - FS_PCT) * 27 / 100, TR_DATUM, FS_PCT, C_TEXT_SOFT,
+             C_PANEL);
+    snprintf(buf, sizeof(buf), "%d", weatherRainPct);
+    drawText(buf, right - unitW, 82, TR_DATUM, FS_DATE, C_TEXT_SOFT, C_PANEL);
+  }
+}
+
 void drawHeader() {
   rtc_time_t t;
   M5.RTC.getTime(&t);
@@ -99,11 +123,11 @@ void drawHeader() {
   drawPanel(15, 8, 260, 112);
   drawPanel(285, 8, 190, 112);  // temperatura (mai oltre 99.9)
   drawPanel(485, 8, 140, 112);  // umidita' (mai oltre il 99%: due cifre)
-  drawPanel(635, 8, 158, 112);  // previsione meteo di oggi
-  drawPanel(803, 8, 142, 112);  // batteria e stato
+  drawPanel(635, 8, 194, 112);  // previsione meteo di oggi
+  drawPanel(839, 8, 106, 112);  // batteria e stato
 
-  drawWeatherIcon(635 + 158 / 2, 64, weatherCode, C_TEXT);
-  drawStatusIcons(803 + 142 / 2);
+  drawWeather(635);
+  drawStatusIcons(839 + 106 / 2);
 
   // ora, centrata nel pannello (il datum MC centra il corpo del testo, non le sole cifre)
   snprintf(buf, sizeof(buf), "%02d:%02d", (int)t.hour, (int)t.min);
@@ -117,7 +141,7 @@ void drawHeader() {
   drawText("Temperatura", 305, 82, TL_DATUM, FS_LABEL, C_TEXT_SOFT, C_PANEL);
   drawText("Umidit\u00E0", 505, 82, TL_DATUM, FS_LABEL, C_TEXT_SOFT, C_PANEL);
 
-  drawBattery(803 + 142 / 2);
+  drawBattery(839 + 106 / 2);
 }
 
 void drawClockPanel() {

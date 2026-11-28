@@ -88,6 +88,11 @@ static void minuteTick(const rtc_time_t& t) {
 
   readSensor();
   updateCharging();
+  if (criticalBattery()) {
+    renderBatteryEmpty();
+    powerOff();
+    render(true);  // ancora acceso (USB): si riprende normalmente
+  }
 
   // se le attivita' di rete hanno ridisegnato, l'ora e i valori sono gia' aggiornati
   if (!networkTasks() && t.min % refreshEveryMin(t) == 0) renderHeader();
