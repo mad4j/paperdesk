@@ -6,7 +6,7 @@ Mini stazione da scrivania per il tuo M5Paper (e-ink 4.7"). Un'unica schermata c
 
 ### Barra in alto
 - **Ora** (RTC interno) nella barra in alto e **data completa** come titolo del calendario
-- **Temperatura e umidità correnti** (sensore SHT30; non si tiene storico). La cifra decimale della temperatura è più piccola
+- **Temperatura e umidità correnti** (sensore SHT30). La cifra decimale della temperatura è più piccola. Sotto ogni valore c'è il **grafico delle ultime 24 ore** (un campione ogni 30 minuti, linea con l'ultimo punto evidenziato e una riga verticale ogni 6 ore: 00, 06, 12, 18). Lo storico sta in memoria RTC (resta tra un minuto e l'altro) e viene salvato ogni ora in memoria NVS, quindi resta anche dopo un riavvio; i buchi (dispositivo spento) interrompono la linea
 - **Previsione meteo di oggi**: icona (sereno, parzialmente nuvoloso, coperto, nebbia, pioggia, neve, temporale), temperatura massima e minima e probabilità di pioggia. Dati da [Open-Meteo](https://open-meteo.com/) (gratuito, senza chiave). La posizione si ricava dall'indirizzo IP (ipwho.is) all'avvio e quando cambiano le impostazioni di rete. La previsione si aggiorna ogni `WEATHER_REFRESH_HOURS` ore e dopo mezzanotte; l'ultima resta salvata in memoria
 - **Batteria**: icona compatta in alto nel riquadro, con il livello di carica e un fulmine quando è in carica
 - **Stato**: sotto la batteria, l'icona Wi-Fi (scura mentre il dispositivo è collegato, chiara e barrata se il WiFi non è configurato o l'ultima sincronizzazione è fallita) e l'icona di un orologio, sempre visibile: scura mentre l'ora si sincronizza (solo con `SHOW_SYNC_PROGRESS` a 1), chiara altrimenti
@@ -23,7 +23,7 @@ Grafica in toni di grigio, con riquadri dai bordi arrotondati.
 - `src/main.cpp`: avvio, ciclo principale, gestione dei tasti
 - `src/ui.cpp`, `src/panel_clock.cpp`: schermata e barra in alto; `src/calendar.cpp`: calendario e festività; `src/fortune_card.cpp`: riquadro della citazione
 - `src/display.cpp`: canvas, font, primitive di disegno
-- `src/sensor.cpp`: sensore; `src/timekeeping.cpp`: RTC e NTP
+- `src/sensor.cpp`: sensore; `src/history.cpp`: storico e grafico; `src/timekeeping.cpp`: RTC e NTP
 - `src/fortune.cpp`: download e scelta della citazione; `src/weather.cpp`, `src/weather_icon.cpp`: previsione meteo e relative icone
 - `src/watermark_data.h`: icona del sito per il watermark, generata da `tools/make_watermark.py` (Pillow)
 - `src/net.cpp`, `src/wifi_setup.cpp`: WiFi e configurazione dal dispositivo
@@ -70,4 +70,4 @@ La batteria si legge a riposo: la tensione cala sotto carico (WiFi, aggiornament
 - L'e-ink si aggiorna in modo parziale per essere veloce; ogni `FULL_REFRESH_EVERY` aggiornamenti viene fatto un refresh completo per togliere le "ombre". Ogni minuto si ridisegna e si trasferisce allo schermo solo la barra in alto (ora, temperatura, umidità, meteo, batteria): calendario e citazione si ridisegnano al cambio di giorno, con una nuova citazione o dopo la configurazione WiFi. Dopo un risveglio dal deep sleep si creano solo i corpi del font usati dalla barra, così il ciclo del minuto è più breve e consuma meno.
 
 ## Idee per estenderlo
-Indicatore di dati vecchi, storico del sensore, impostazioni dal portale WiFi.
+Indicatore di dati vecchi, impostazioni dal portale WiFi.

@@ -5,6 +5,7 @@
 #include <M5EPD.h>
 #include "config.h"
 #include "display.h"
+#include "history.h"
 #include "net.h"
 #include "power.h"
 #include "sensor.h"
@@ -83,8 +84,9 @@ static void drawTemperature(float temp, int x, int y) {
     *dot = 0;
   }
   int w = drawText(buf, x, y, TL_DATUM, FS_VALUE, C_TEXT, C_PANEL);
-  // le cifre poggiano sulla linea di base a ~99% del corpo: si allinea il fondo
-  int wf = drawText(frac, x + w + 2, y + (FS_VALUE - FS_DECIMAL) * 99 / 100, TL_DATUM,
+  // la linea di base del Lato Bold sta a ~82% del corpo (il resto e' la discesa della
+  // "g"): si allineano le basi, non i fondi dei corpi
+  int wf = drawText(frac, x + w + 2, y + (FS_VALUE - FS_DECIMAL) * 82 / 100, TL_DATUM,
                     FS_DECIMAL, C_TEXT, C_PANEL);
   const int topShift = (FS_VALUE - FS_UNIT) * 27 / 100;
   drawText("\u00B0C", x + w + wf + 6, y + topShift, TL_DATUM, FS_UNIT, C_TEXT, C_PANEL);
@@ -138,8 +140,10 @@ void drawHeader() {
   snprintf(buf, sizeof(buf), "%.0f", min(curHum, 99.0f));
   drawValue(buf, "%", 505, 16);
 
-  drawText("Temperatura", 305, 82, TL_DATUM, FS_LABEL, C_TEXT_SOFT, C_PANEL);
-  drawText("Umidit\u00E0", 505, 82, TL_DATUM, FS_LABEL, C_TEXT_SOFT, C_PANEL);
+  // storico delle ultime 24 ore, nello spazio sotto i valori (dopo il testo, che
+  // cancella un po' di sfondo sotto di se')
+  historyDraw(HISTORY_TEMP, 305, 78, 150, 32);
+  historyDraw(HISTORY_HUM, 505, 78, 100, 32);
 
   drawBattery(839 + 106 / 2);
 }

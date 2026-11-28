@@ -6,6 +6,7 @@
 #include "config.h"
 #include "display.h"
 #include "fortune.h"
+#include "history.h"
 #include "net.h"
 #include "power.h"
 #include "sensor.h"
@@ -87,6 +88,7 @@ static void minuteTick(const rtc_time_t& t) {
   if (minutesToWeather > -1000) minutesToWeather -= elapsed;
 
   readSensor();
+  historySample();
   updateCharging();
   if (criticalBattery()) {
     renderBatteryEmpty();
@@ -163,6 +165,7 @@ void setup() {
 
   storageBegin();
   loadWifi();
+  historyInit();
   fortuneInit();
   weatherInit();
   readSensor();
@@ -192,6 +195,7 @@ void setup() {
   rtc_time_t t;
   M5.RTC.getTime(&t);
   lastMinute = t.min;
+  historySample();  // l'ora e' ora sincronizzata
 
   render(true);
 }
