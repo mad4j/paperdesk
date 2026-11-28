@@ -9,15 +9,18 @@
 #include "net.h"
 #include "power.h"
 #include "timekeeping.h"
+#include "weather.h"
 
 static const char* DAYS[] = {"Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"};
 static const char* MONTHS[] = {"Gen", "Feb", "Mar", "Apr", "Mag", "Giu",
                                "Lug", "Ago", "Set", "Ott", "Nov", "Dic"};
 
-// Fulmine (icona "in carica") con origine in alto a sinistra, 16x30 px.
-static void drawBolt(int x, int y, uint8_t color) {
-  canvas.fillTriangle(x + 11, y, x + 1, y + 17, x + 9, y + 17, color);
-  canvas.fillTriangle(x + 7, y + 13, x + 15, y + 13, x + 5, y + 30, color);
+// Fulmine (icona "in carica") alto `h` px (largo circa la meta'), origine in alto a sinistra.
+static void drawBolt(int x, int y, int h, uint8_t color) {
+  auto sx = [&](int v) { return x + v * h / 30; };
+  auto sy = [&](int v) { return y + v * h / 30; };
+  canvas.fillTriangle(sx(11), sy(0), sx(1), sy(17), sx(9), sy(17), color);
+  canvas.fillTriangle(sx(7), sy(13), sx(15), sy(13), sx(5), sy(30), color);
 }
 
 // Glifo orologio (quadrante con lancette) centrato in (cx, cy).
@@ -54,27 +57,27 @@ static void drawStatusPanel(int px, int pw) {
   if (syncing) drawClockGlyph(cx, 92, C_TEXT);
 }
 
-// Batteria: icona con il livello di carica (e il fulmine al centro quando e' in
-// carica) e, sotto, la percentuale in tono discreto. Centrata nella sezione di
-// sinistra del pannello, larga 175 px a partire da `px`.
+// Batteria: icona compatta con il livello di carica (e il fulmine al centro quando
+// e' in carica) e, sotto, la percentuale in tono discreto. Centrata nella sezione di
+// sinistra del pannello, larga 90 px a partire da `px`.
 static void drawBattery(int px) {
-  const int bw = 70, bh = 38;
-  const int bx = px + 87 - (bw + 6) / 2, by = 24;
+  const int bw = 52, bh = 28;
+  const int bx = px + 45 - (bw + 5) / 2, by = 34;
   int pct = batteryPct();
 
-  canvas.drawRoundRect(bx, by, bw, bh, 7, C_TEXT);
-  canvas.drawRoundRect(bx + 1, by + 1, bw - 2, bh - 2, 6, C_TEXT);
-  canvas.fillRoundRect(bx + bw, by + 11, 6, 16, 2, C_TEXT);
-  int fw = max(pct > 0 ? 3 : 0, (bw - 10) * pct / 100);
+  canvas.drawRoundRect(bx, by, bw, bh, 6, C_TEXT);
+  canvas.drawRoundRect(bx + 1, by + 1, bw - 2, bh - 2, 5, C_TEXT);
+  canvas.fillRoundRect(bx + bw, by + 8, 5, 12, 2, C_TEXT);
+  int fw = max(pct > 0 ? 3 : 0, (bw - 8) * pct / 100);
   if (fw > 0) {
     // in carica il riempimento e' chiaro, per far risaltare il fulmine
-    canvas.fillRoundRect(bx + 5, by + 5, fw, bh - 10, 3, charging ? C_BAR_PREV : C_BAR_TODAY);
+    canvas.fillRoundRect(bx + 4, by + 4, fw, bh - 8, 3, charging ? C_BAR_PREV : C_BAR_TODAY);
   }
-  if (charging) drawBolt(bx + (bw - 16) / 2, by + 4, C_TEXT);
+  if (charging) drawBolt(bx + (bw - 11) / 2, by + 3, 22, C_TEXT);
 
   char buf[8];
   snprintf(buf, sizeof(buf), "%d%%", pct);
-  drawText(buf, bx + (bw + 6) / 2, by + bh + 10, TC_DATUM, FS_DATE, C_TEXT_SOFT, C_PANEL);
+  drawText(buf, bx + (bw + 5) / 2, by + bh + 8, TC_DATUM, FS_LABEL, C_TEXT_SOFT, C_PANEL);
 }
 
 static void drawHeader() {
@@ -88,10 +91,12 @@ static void drawHeader() {
   drawPanel(15, 8, 260, 112);
   drawPanel(285, 8, 215, 112);
   drawPanel(510, 8, 170, 112);
-  drawPanel(690, 8, 255, 112);
+  drawPanel(690, 8, 75, 112);   // previsione meteo di oggi
+  drawPanel(775, 8, 170, 112);  // batteria e stato
   canvas.drawFastVLine(865, 24, 80, C_GRID);  // separa la batteria dalle icone di stato
 
-  drawStatusPanel(870, 75);
+  drawWeatherIcon(727, 64, weatherCode, C_TEXT);
+  drawStatusPanel(865, 80);
 
   // ora e data
   snprintf(buf, sizeof(buf), "%02d:%02d", (int)t.hour, (int)t.min);
@@ -110,7 +115,7 @@ static void drawHeader() {
   drawText("Temperatura", 305, 82, TL_DATUM, FS_LABEL, C_TEXT_SOFT, C_PANEL);
   drawText("Umidit\u00E0", 530, 82, TL_DATUM, FS_LABEL, C_TEXT_SOFT, C_PANEL);
 
-  drawBattery(690);
+  drawBattery(775);
 }
 
 static void drawBar(int x, int baseY, int w, int h, uint8_t color) {

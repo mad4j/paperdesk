@@ -53,6 +53,14 @@
 // algoritmo del sito, quindi si vede la stessa citazione.
 #define FORTUNE_URL "https://mad4j.github.io/fortune-js/quotes.json"
 
+// ---------- Meteo ----------
+// Previsioni di oggi da Open-Meteo (gratuito, senza chiave). Imposta le coordinate
+// della tua citta' (default: Roma). Si aggiorna ogni WEATHER_REFRESH_HOURS ore e
+// comunque a mezzanotte.
+#define WEATHER_LAT 41.9028
+#define WEATHER_LON 12.4964
+#define WEATHER_REFRESH_HOURS 6
+
 // ---------- Grafici ----------
 // Un campione ogni SAMPLE_INTERVAL_MIN minuti (deve dividere 60).
 // I grafici a barre mostrano la media oraria di oggi e di ieri.

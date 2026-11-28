@@ -13,6 +13,7 @@
 #include "storage.h"
 #include "timekeeping.h"
 #include "ui.h"
+#include "weather.h"
 #include "wifi_setup.h"
 
 static RTC_DATA_ATTR int lastMinute = -1;
@@ -42,6 +43,7 @@ static void openWifiSetup() {
   bool changed = runWifiSetup();
   if (changed && wifiSsid.length() > 0) {
     minutesToFortune = 0;
+    minutesToWeather = 0;
     syncClock(true);
   } else {
     render(true);
@@ -53,6 +55,11 @@ static void refreshFortune() {
   if (ok && curPanel == PANEL_FORTUNE) render(false);
 }
 
+static void refreshWeather() {
+  bool ok = weatherRefresh();
+  if (ok && curPanel == PANEL_CLOCK) render(false);
+}
+
 // Elaborazione di un cambio di minuto: storico, sensore, stato batteria, schermo.
 // `elapsed` puo' essere > 1 se si e' dormito piu' a lungo (modalita' batteria scarica).
 static void minuteTick(const rtc_time_t& t, bool draw = true) {
@@ -60,6 +67,7 @@ static void minuteTick(const rtc_time_t& t, bool draw = true) {
   lastMinute = t.min;
   if (minutesToSync > -1000) minutesToSync -= elapsed;
   if (minutesToFortune > -1000) minutesToFortune -= elapsed;
+  if (minutesToWeather > -1000) minutesToWeather -= elapsed;
 
   checkDayRollover();
   readSensor();
@@ -154,6 +162,7 @@ void setup() {
   loadHistory();
   loadWifi();
   fortuneInit();
+  weatherInit();
   readSensor();
   updateCharging();
 
@@ -170,6 +179,7 @@ void setup() {
   syncing = false;
   scheduleSync(synced);
   minutesToFortune = 0;
+  minutesToWeather = 0;
   checkDayRollover();
 
   rtc_time_t t;
@@ -185,6 +195,7 @@ void loop() {
   handleInput();
   if (syncDue()) syncClock();
   if (fortuneDue()) refreshFortune();
+  if (weatherDue()) refreshWeather();
   uiTick();
 
   // controlla il minuto dell'RTC una volta al secondo
