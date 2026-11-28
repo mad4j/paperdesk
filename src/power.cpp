@@ -2,8 +2,9 @@
 #include <M5EPD.h>
 #include <driver/rtc_io.h>
 #include "config.h"
+#include "ui.h"
 
-// Ghiera laterale: su = pannello precedente (G37), giu' = successivo (G39).
+// Ghiera laterale: su = pagina precedente (G37), giu' = successiva (G39).
 // Sono i soli tasti che possono svegliare il deep sleep (uno con ext0, uno con ext1).
 static bool anyButtonDown() {
   return digitalRead(M5EPD_KEY_LEFT_PIN) == LOW || digitalRead(M5EPD_KEY_PUSH_PIN) == LOW ||
@@ -104,6 +105,8 @@ static bool isNight(int hour) {
 }
 
 int refreshEveryMin(const rtc_time_t& t) {
+  // fuori dalla Home si aggiorna ogni minuto: il ritorno automatico non deve ritardare
+  if (currentPage != PAGE_HOME) return 1;
   int every = 1;
   if (lowBattery) every = max(every, (int)LOW_BATTERY_REFRESH_MIN);
   if (isNight(t.hour)) every = max(every, (int)NIGHT_REFRESH_MIN);
@@ -172,6 +175,11 @@ bool wokeByButton() {
   return c == ESP_SLEEP_WAKEUP_EXT0 || c == ESP_SLEEP_WAKEUP_EXT1;
 }
 
+int wakeButtonDir() {
+  esp_sleep_wakeup_cause_t c = esp_sleep_get_wakeup_cause();
+  return c == ESP_SLEEP_WAKEUP_EXT0 ? -1 : (c == ESP_SLEEP_WAKEUP_EXT1 ? 1 : 0);
+}
+
 // Dorme fino al prossimo aggiornamento dello schermo (inizio del prossimo minuto, o del
 // prossimo multiplo di refreshEveryMin() con batteria scarica o di notte). Si sveglia
 // anche con la ghiera laterale. Non ritorna: al risveglio riparte setup().
@@ -208,6 +216,7 @@ bool calibrateWakeTimer(const rtc_time_t&) { return false; }
 bool isWarmBoot() { return false; }
 void wakeInit() {}
 bool wokeByButton() { return false; }
+int wakeButtonDir() { return 0; }
 
 void idleWait(uint32_t awakeMs) {
 #if LIGHT_SLEEP

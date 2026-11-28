@@ -39,6 +39,10 @@ void wakeInit();
 // true se il dispositivo e' stato svegliato dal deep sleep da un tasto (ghiera).
 bool wokeByButton();
 
+// Quale tasto della ghiera ha svegliato il deep sleep: -1 = G37 (pagina precedente),
+// +1 = G39 (pagina successiva), 0 = nessuno.
+int wakeButtonDir();
+
 // Pausa a basso consumo tra un'iterazione del loop e la successiva: dorme fino
 // all'inizio del minuto successivo (light sleep o deep sleep, secondo config.h) e si
 // sveglia prima per la ghiera laterale. Con `awakeMs` > 0 si resta svegli ancora per

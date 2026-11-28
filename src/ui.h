@@ -1,5 +1,11 @@
 #pragma once
 
+// Pagine, in ordine di scorrimento con la ghiera laterale.
+enum Page { PAGE_HOME, PAGE_NEWS, PAGE_COUNT };
+
+// Pagina mostrata (in memoria RTC: sopravvive al deep sleep).
+extern int currentPage;
+
 // Ridisegna lo schermo e lo aggiorna. Con `full` fa un refresh completo.
 void render(bool full = false);
 
@@ -17,5 +23,7 @@ void renderHeader(bool full = false);
 // Parti della schermata (un file ciascuna).
 void drawHeader();
 void drawClockPanel();
+void drawNewsPanel();
 void drawCalendar(int x, int y, int w, int h);
 void drawFortuneCard(int x, int y, int w, int h);
+void drawNewsCard(int x, int y, int w, int h);

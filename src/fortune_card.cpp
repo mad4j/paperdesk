@@ -7,47 +7,7 @@
 #include "net.h"
 #include "watermark_data.h"
 
-// Il font TrueType non permette di misurare il testo prima di disegnarlo: la
-// larghezza e' stimata con la larghezza media dei caratteri di Lato Bold.
-static int estimateWidth(const String& s, int size) {
-  float w = 0;
-  for (size_t i = 0; i < s.length(); i++) {
-    unsigned char c = s[i];
-    if ((c & 0xC0) == 0x80) continue;  // byte di continuazione UTF-8
-    if (c == ' ') w += 0.27f;
-    else if (strchr("iljI.,;:'!|", c)) w += 0.29f;
-    else if (c >= 'A' && c <= 'Z') w += 0.66f;
-    else if (c >= '0' && c <= '9') w += 0.58f;
-    else w += 0.53f;
-  }
-  return (int)(w * size);
-}
-
 static const int MAX_LINES = 12;
-
-// Divide `text` in righe larghe al massimo `maxW`; restituisce il numero di righe.
-static int wrapText(const String& text, int size, int maxW, String* lines) {
-  int n = 0;
-  String cur;
-  int pos = 0;
-  while (pos <= (int)text.length() && n < MAX_LINES) {
-    int sp = text.indexOf(' ', pos);
-    if (sp < 0) sp = text.length();
-    String word = text.substring(pos, sp);
-    pos = sp + 1;
-    if (word.length() == 0) continue;
-
-    String candidate = cur.length() ? cur + " " + word : word;
-    if (cur.length() == 0 || estimateWidth(candidate, size) <= maxW) {
-      cur = candidate;
-    } else {
-      lines[n++] = cur;
-      cur = word;
-    }
-  }
-  if (cur.length() > 0 && n < MAX_LINES) lines[n++] = cur;
-  return n;
-}
 
 // Icona del sito come watermark. Si disegna dopo il testo e solo sui pixel ancora
 // vuoti (sfondo del pannello): cosi' resta dietro alle scritte, in un grigio tenue,
@@ -90,7 +50,7 @@ void drawFortuneCard(int px, int py, int pw, int ph) {
   int size = FS_LABEL, n = 0;
   for (uint16_t s : sizes) {
     size = s;
-    n = wrapText(text, s, maxW, lines);
+    n = wrapText(text, s, maxW, lines, MAX_LINES);
     if (n * s * 5 / 4 <= availH) break;
   }
   const int lineH = size * 5 / 4;

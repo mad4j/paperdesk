@@ -19,12 +19,17 @@ La citazione del giorno della pagina <https://mad4j.github.io/fortune-js/>, con 
 
 Grafica in toni di grigio, con riquadri dai bordi arrotondati.
 
+### Pagine e notizie
+Con la ghiera laterale si cambia pagina: **G37** va alla pagina precedente, **G39** alla successiva (Home → Notizie → Home). Anche dal deep sleep: il tasto sveglia il dispositivo e cambia subito pagina (con un refresh completo dello schermo). La barra in alto resta uguale in entrambe le pagine.
+
+La pagina **Notizie** mostra i titoli dell'ultimo feed RSS (di default [ANSA](https://www.ansa.it/sito/ansait_rss.xml), cambiabile con `NEWS_URL`), con l'ora dell'ultimo aggiornamento. Il feed si scarica ogni `NEWS_REFRESH_MIN` minuti (60) nella stessa connessione WiFi di ora, meteo e citazione, anche se la pagina non è aperta; se il download fallisce si riprova dopo 15 minuti. I titoli restano salvati in memoria e si leggono anche senza rete. Dopo `NEWS_PAGE_TIMEOUT_MIN` minuti dall'ultima pressione della ghiera si torna da soli alla Home. Sulla pagina Notizie lo schermo si aggiorna ogni minuto, anche di notte o con la batteria scarica, per rispettare il ritorno alla Home.
+
 ## Struttura del codice
 - `src/main.cpp`: avvio, ciclo principale, gestione dei tasti
 - `src/ui.cpp`, `src/panel_clock.cpp`: schermata e barra in alto; `src/calendar.cpp`: calendario e festività; `src/fortune_card.cpp`: riquadro della citazione
 - `src/display.cpp`: canvas, font, primitive di disegno
 - `src/sensor.cpp`: sensore; `src/history.cpp`: storico e grafico; `src/timekeeping.cpp`: RTC e NTP
-- `src/fortune.cpp`: download e scelta della citazione; `src/weather.cpp`, `src/weather_icon.cpp`: previsione meteo e relative icone
+- `src/fortune.cpp`: download e scelta della citazione; `src/news.cpp`, `src/news_card.cpp`: feed e pagina delle notizie; `src/weather.cpp`, `src/weather_icon.cpp`: previsione meteo e relative icone
 - `src/watermark_data.h`: icona del sito per il watermark, generata da `tools/make_watermark.py` (Pillow)
 - `src/net.cpp`, `src/wifi_setup.cpp`: WiFi e configurazione dal dispositivo
 - `src/power.cpp`: batteria e sonno; `src/storage.cpp`: memoria NVS
@@ -54,6 +59,7 @@ Installa il pacchetto schede **M5Stack** e la libreria **M5EPD**, scegli la sche
 - Il database delle citazioni è tenuto in flash (LittleFS): la citazione del giorno si sceglie senza rete e il sito si ricontrolla (con ETag) ogni `FORTUNE_REVALIDATE_DAYS` giorni.
 - Il timer di risveglio del deep sleep viene calibrato da solo, per non restare svegli ad aspettare il cambio di minuto.
 - `WEATHER_LAT` / `WEATHER_LON`: coordinate di riserva per il meteo (default Roma), usate finché la geolocalizzazione da IP non riesce; `WEATHER_REFRESH_HOURS`: ogni quante ore aggiornare la previsione (default 12, la previsione è quella del giorno). `FORTUNE_URL`: database delle citazioni.
+- `NEWS_URL` / `NEWS_REFRESH_MIN` / `NEWS_PAGE_TIMEOUT_MIN`: feed RSS (UTF-8) della pagina Notizie, ogni quanti minuti scaricarlo e dopo quanti minuti la pagina torna alla Home.
 
 ## Calibrazione della batteria
 La percentuale è un'approssimazione: i valori di `BATTERY_CURVE` sono tipici, non misurati sul tuo esemplare. Se non ti convince (per esempio mostra 100% troppo a lungo o si spegne con carica residua):

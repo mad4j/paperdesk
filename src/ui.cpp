@@ -2,10 +2,12 @@
 #include <M5EPD.h>
 #include "display.h"
 
-// Giorno (aaaammgg) disegnato l'ultima volta nel calendario e nella citazione. Il canvas
-// non sopravvive al deep sleep, ma lo schermo si': cambiando solo l'ora e i valori della
-// barra in alto basta aggiornare quella fascia.
+// Giorno (aaaammgg) e pagina disegnati l'ultima volta. Il canvas non sopravvive al deep
+// sleep, ma lo schermo si': cambiando solo l'ora e i valori della barra in alto basta
+// aggiornare quella fascia.
 static RTC_DATA_ATTR int32_t drawnDay = 0;
+static RTC_DATA_ATTR int drawnPage = PAGE_HOME;
+RTC_DATA_ATTR int currentPage = PAGE_HOME;
 
 static int32_t currentDay() {
   rtc_date_t d;
@@ -16,8 +18,10 @@ static int32_t currentDay() {
 void render(bool full) {
   ensureAllFonts();
   canvas.fillCanvas(0);
-  drawClockPanel();
+  if (currentPage == PAGE_NEWS) drawNewsPanel();
+  else drawClockPanel();
   drawnDay = currentDay();
+  drawnPage = currentPage;
   pushScreen(full);
 }
 
@@ -32,8 +36,8 @@ void renderBatteryEmpty() {
 }
 
 void renderHeader(bool full) {
-  // cambio di giorno (o schermo mai disegnato): calendario e citazione vanno rifatti
-  if (drawnDay != currentDay()) {
+  // cambio di giorno o di pagina (o schermo mai disegnato): il resto va rifatto
+  if (drawnDay != currentDay() || drawnPage != currentPage) {
     render(full);
     return;
   }

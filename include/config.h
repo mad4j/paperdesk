@@ -87,3 +87,11 @@
 #define WEATHER_LAT 41.9028
 #define WEATHER_LON 12.4964
 #define WEATHER_REFRESH_HOURS 12
+
+// ---------- Notizie ----------
+// Seconda pagina, raggiungibile con la ghiera laterale (G37 / G39): i titoli di un feed
+// RSS (UTF-8), scaricati ogni NEWS_REFRESH_MIN minuti. Dopo NEWS_PAGE_TIMEOUT_MIN minuti
+// senza usare la ghiera si torna da soli alla pagina Home.
+#define NEWS_URL "https://www.ansa.it/sito/ansait_rss.xml"
+#define NEWS_REFRESH_MIN 60
+#define NEWS_PAGE_TIMEOUT_MIN 5

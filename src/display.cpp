@@ -61,6 +61,45 @@ int drawText(const char* s, int x, int y, uint8_t datum, uint16_t size,
   return canvas.drawString(s, x, y);
 }
 
+// Il font TrueType non permette di misurare il testo prima di disegnarlo: la
+// larghezza e' stimata con la larghezza media dei caratteri di Lato Bold.
+int estimateTextWidth(const String& s, int size) {
+  float w = 0;
+  for (size_t i = 0; i < s.length(); i++) {
+    unsigned char c = s[i];
+    if ((c & 0xC0) == 0x80) continue;  // byte di continuazione UTF-8
+    if (c == ' ') w += 0.27f;
+    else if (strchr("iljI.,;:'!|", c)) w += 0.29f;
+    else if (c >= 'A' && c <= 'Z') w += 0.66f;
+    else if (c >= '0' && c <= '9') w += 0.58f;
+    else w += 0.53f;
+  }
+  return (int)(w * size);
+}
+
+int wrapText(const String& text, int size, int maxW, String* lines, int maxLines) {
+  int n = 0;
+  String cur;
+  int pos = 0;
+  while (pos <= (int)text.length() && n < maxLines) {
+    int sp = text.indexOf(' ', pos);
+    if (sp < 0) sp = text.length();
+    String word = text.substring(pos, sp);
+    pos = sp + 1;
+    if (word.length() == 0) continue;
+
+    String candidate = cur.length() ? cur + " " + word : word;
+    if (cur.length() == 0 || estimateTextWidth(candidate, size) <= maxW) {
+      cur = candidate;
+    } else {
+      lines[n++] = cur;
+      cur = word;
+    }
+  }
+  if (cur.length() > 0 && n < maxLines) lines[n++] = cur;
+  return n;
+}
+
 void drawPanel(int x, int y, int w, int h) {
   canvas.fillRoundRect(x, y, w, h, 14, C_PANEL);
   canvas.drawRoundRect(x, y, w, h, 14, C_BORDER);

@@ -27,5 +27,8 @@ bool syncDue();
 // Giorno UTC corrente (giorni dall'epoca), come Date.now() / 86400000 in JavaScript.
 int32_t utcDayNumber();
 
+// Secondi dall'epoca (UTC) dell'ora segnata dall'RTC.
+int32_t rtcSeconds();
+
 // true se l'RTC contiene una data credibile (sincronizzato o ora di compilazione).
 bool rtcPlausible();

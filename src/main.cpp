@@ -8,6 +8,7 @@
 #include "fortune.h"
 #include "history.h"
 #include "net.h"
+#include "news.h"
 #include "power.h"
 #include "sensor.h"
 #include "storage.h"
@@ -29,6 +30,19 @@ static uint32_t awakeLeftMs() {
   return awakeUntil != 0 && left > 0 ? (uint32_t)left : 0;
 }
 
+// Pagine: la ghiera scorre le pagine; fuori dalla Home si torna da soli dopo
+// NEWS_PAGE_TIMEOUT_MIN minuti dall'ultimo uso della ghiera.
+static RTC_DATA_ATTR int32_t pageDeadline = 0;
+// Svegliati dal deep sleep con il tasto ancora premuto, la pressione e' gia' stata usata:
+// la si ignora finche' non viene rilasciata.
+static bool pageKeyUsed = false;
+
+static void goToPage(int page) {
+  currentPage = page;
+  if (page != PAGE_HOME) pageDeadline = rtcSeconds() + NEWS_PAGE_TIMEOUT_MIN * 60;
+  render(true);  // le pagine hanno contenuti diversi: refresh completo, niente ombre
+}
+
 // =====================================================================
 //  Azioni
 // =====================================================================
@@ -40,11 +54,12 @@ static bool networkTasks() {
   bool doSync = syncDue();
   bool doWeather = weatherDue();
   bool doFortune = fortuneDue();
-  if (!doSync && !doWeather && !doFortune) return false;
+  bool doNews = newsDue();
+  if (!doSync && !doWeather && !doFortune && !doNews) return false;
 
   bool full = false, header = false;
   {
-    WifiSession session(doSync || doWeather || (doFortune && fortuneNeedsNetwork()));
+    WifiSession session(doSync || doWeather || doNews || (doFortune && fortuneNeedsNetwork()));
     if (doSync) {
       syncing = true;
 #if SHOW_SYNC_PROGRESS
@@ -58,6 +73,8 @@ static bool networkTasks() {
     // dopo la sincronizzazione l'orario potrebbe essere cambiato: si rivaluta
     if (fortuneDue()) full = fortuneRefresh();
     if (weatherDue() && weatherRefresh()) header = true;
+    // le notizie si ridisegnano solo se e' aperta la loro pagina
+    if (newsDue() && newsRefresh() && currentPage == PAGE_NEWS) full = true;
   }
 
   if (full) render(false);
@@ -73,6 +90,7 @@ static void openWifiSetup() {
   if (changed && wifiSsid.length() > 0) {
     minutesToSync = 0;
     minutesToFortune = 0;
+    minutesToNews = 0;
     weatherLocationChanged();
     networkTasks();
   }
@@ -86,6 +104,7 @@ static void minuteTick(const rtc_time_t& t) {
   if (minutesToSync > -1000) minutesToSync -= elapsed;
   if (minutesToFortune > -1000) minutesToFortune -= elapsed;
   if (minutesToWeather > -1000) minutesToWeather -= elapsed;
+  if (minutesToNews > -1000) minutesToNews -= elapsed;
 
   readSensor();
   historySample();
@@ -96,15 +115,30 @@ static void minuteTick(const rtc_time_t& t) {
     render(true);  // ancora acceso (USB): si riprende normalmente
   }
 
+  // tempo scaduto sulla pagina delle notizie: si torna alla Home
+  bool toHome = false;
+  if (currentPage != PAGE_HOME && (int32_t)(rtcSeconds() - pageDeadline) >= 0) {
+    toHome = true;
+    goToPage(PAGE_HOME);
+  }
+
   // se le attivita' di rete hanno ridisegnato, l'ora e i valori sono gia' aggiornati
-  if (!networkTasks() && t.min % refreshEveryMin(t) == 0) renderHeader();
+  if (!networkTasks() && !toHome && t.min % refreshEveryMin(t) == 0) renderHeader();
 }
 
-// Tasto centrale premuto 2 secondi: configurazione WiFi.
+// Ghiera: G37 = pagina precedente, G39 = successiva. Tasto centrale premuto 2 secondi:
+// configurazione WiFi.
 static void handleInput() {
   if (M5.BtnL.isPressed() || M5.BtnR.isPressed() || M5.BtnP.isPressed()) {
     awakeUntil = millis() + AWAKE_WINDOW_MS;
   }
+  bool prev = M5.BtnL.wasPressed(), next = M5.BtnR.wasPressed();
+  if (pageKeyUsed) {
+    prev = next = false;
+    if (!M5.BtnL.isPressed() && !M5.BtnR.isPressed()) pageKeyUsed = false;
+  }
+  if (prev) goToPage((currentPage + PAGE_COUNT - 1) % PAGE_COUNT);
+  else if (next) goToPage((currentPage + 1) % PAGE_COUNT);
   if (M5.BtnP.pressedFor(2000)) openWifiSetup();
 }
 
@@ -138,6 +172,10 @@ static void warmStart() {
   }
   if (t.min != lastMinute) minuteTick(t);  // legge il sensore
   else readSensor();                       // altrimenti serve per eventuali ridisegni
+  if (int dir = wakeButtonDir()) {
+    pageKeyUsed = true;  // il tasto potrebbe essere ancora premuto: loop() non lo riconti
+    goToPage((currentPage + PAGE_COUNT + dir) % PAGE_COUNT);
+  }
   if (wokeByButton()) awakeUntil = millis() + AWAKE_WINDOW_MS;
 }
 #endif
@@ -179,17 +217,20 @@ void setup() {
 
   // schermata subito visibile con l'icona di sincronizzazione attiva
   syncing = wifiSsid.length() > 0;
+  currentPage = PAGE_HOME;  // dopo un riavvio completo si parte dalla Home
   render(true);
   minutesToFortune = 0;
+  minutesToNews = 0;
   weatherLocationChanged();  // all'avvio la posizione si ricava di nuovo dall'IP
   {
-    // ora, citazione e meteo in un'unica connessione
+    // ora, citazione, meteo e notizie in un'unica connessione
     WifiSession session(wifiSsid.length() > 0);
     bool synced = ensureTime();
     syncing = false;
     scheduleSync(synced);
     if (fortuneDue()) fortuneRefresh();
     if (weatherDue()) weatherRefresh();
+    if (newsDue()) newsRefresh();
   }
 
   rtc_time_t t;

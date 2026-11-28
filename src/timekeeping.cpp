@@ -92,7 +92,7 @@ bool syncDue() {
   return wifiSsid.length() > 0 && !lowBattery && minutesToSync <= 0;
 }
 
-int32_t utcDayNumber() {
+int32_t rtcSeconds() {
   rtc_date_t d;
   rtc_time_t t;
   M5.RTC.getDate(&d);
@@ -105,5 +105,9 @@ int32_t utcDayNumber() {
   ti.tm_min = t.min;
   ti.tm_sec = t.sec;
   ti.tm_isdst = -1;
-  return (int32_t)(mktime(&ti) / 86400);  // l'RTC e' in ora locale: mktime la converte in UTC
+  return (int32_t)mktime(&ti);  // l'RTC e' in ora locale: mktime la converte in UTC
+}
+
+int32_t utcDayNumber() {
+  return rtcSeconds() / 86400;
 }

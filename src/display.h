@@ -43,6 +43,13 @@ void ensureAllFonts();
 int drawText(const char* s, int x, int y, uint8_t datum, uint16_t size,
              uint8_t fg, uint8_t bg);
 
+// Larghezza stimata (in pixel) di `s` disegnata con il corpo `size`.
+int estimateTextWidth(const String& s, int size);
+
+// Divide `text` in righe larghe al massimo `maxW` (larghezza stimata), al massimo `maxLines`;
+// restituisce il numero di righe. Se il testo non ci sta, le parole in eccesso si perdono.
+int wrapText(const String& text, int size, int maxW, String* lines, int maxLines);
+
 void drawPanel(int x, int y, int w, int h);
 
 // Valore grande seguito dall'unita' di misura.
