@@ -8,8 +8,8 @@ Mini stazione da scrivania per il tuo M5Paper (e-ink 4.7"). Un'unica schermata c
 - **Ora e data** (RTC interno)
 - **Temperatura e umidità correnti** (sensore SHT30; non si tiene storico). La cifra decimale della temperatura è più piccola
 - **Previsione meteo di oggi**: icona (sereno, parzialmente nuvoloso, coperto, nebbia, pioggia, neve, temporale). Dati da [Open-Meteo](https://open-meteo.com/) (gratuito, senza chiave). La posizione si ricava dall'indirizzo IP (ipwho.is) all'avvio e quando cambiano le impostazioni di rete. La previsione si aggiorna ogni `WEATHER_REFRESH_HOURS` ore e dopo mezzanotte; l'ultima resta salvata in memoria
-- **Batteria**: icona compatta con il livello di carica e la percentuale, con un fulmine quando è in carica
-- **Stato**: icona Wi-Fi (scura mentre il dispositivo è collegato, chiara e barrata se il WiFi non è configurato o l'ultima sincronizzazione è fallita) e, sotto, l'icona di un orologio, visibile solo mentre l'ora si sincronizza
+- **Batteria**: icona compatta in alto nel riquadro, con il livello di carica e un fulmine quando è in carica
+- **Stato**: sotto la batteria, l'icona Wi-Fi (scura mentre il dispositivo è collegato, chiara e barrata se il WiFi non è configurato o l'ultima sincronizzazione è fallita) e l'icona di un orologio, sempre visibile: scura mentre l'ora si sincronizza, chiara altrimenti
 
 ### Calendario
 Il mese corrente (settimane da lunedì), più la settimana precedente e quella successiva in tono attenuato. Il giorno di oggi è evidenziato (sfondo scuro) e le **festività italiane** hanno lo sfondo grigio: Capodanno, Epifania, Pasqua e Lunedì dell'Angelo (calcolate), 25 aprile, 1° maggio, 2 giugno, Ferragosto, Ognissanti, Immacolata, Natale e Santo Stefano.

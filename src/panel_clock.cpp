@@ -45,24 +45,22 @@ static void drawWifiGlyph(int cx, int cy, uint8_t color, bool off) {
   }
 }
 
-// Pannello di stato a destra: Wi-Fi (scuro mentre e' collegato, chiaro
-// e barrato se non configurato o se l'ultima sincronizzazione e' fallita) e,
-// sotto, l'icona di sincronizzazione dell'orologio, visibile solo mentre sincronizza.
-static void drawStatusPanel(int px, int pw) {
-  const int cx = px + pw / 2;
+// Icone di stato sotto la batteria: Wi-Fi a sinistra (scuro mentre e' collegato,
+// chiaro e barrato se non configurato o se l'ultima sincronizzazione e' fallita) e
+// orologio a destra (scuro mentre l'ora si sincronizza, chiaro altrimenti).
+// `cx` e' il centro del pannello.
+static void drawStatusIcons(int cx) {
   bool off = wifiSsid.length() == 0 || !lastSyncOk;
-  uint8_t color = wifiLinked ? C_TEXT : (off ? C_BAR_PREV : C_TEXT_SOFT);
-  drawWifiGlyph(cx, 50, color, off && !wifiLinked);
-
-  if (syncing) drawClockGlyph(cx, 92, C_TEXT);
+  uint8_t wifiColor = wifiLinked ? C_TEXT : (off ? C_BAR_PREV : C_TEXT_SOFT);
+  drawWifiGlyph(cx - 30, 98, wifiColor, off && !wifiLinked);
+  drawClockGlyph(cx + 30, 86, syncing ? C_TEXT : C_BAR_PREV);
 }
 
 // Batteria: icona compatta con il livello di carica (e il fulmine al centro quando
-// e' in carica) e, sotto, la percentuale in tono discreto. Centrata nella sezione di
-// sinistra del pannello, larga 72 px a partire da `px`.
-static void drawBattery(int px) {
+// e' in carica), centrata orizzontalmente in `cx`, in alto nel pannello.
+static void drawBattery(int cx) {
   const int bw = 52, bh = 28;
-  const int bx = px + 36 - (bw + 5) / 2, by = 34;
+  const int bx = cx - (bw + 5) / 2, by = 22;
   int pct = batteryPct();
 
   canvas.drawRoundRect(bx, by, bw, bh, 6, C_TEXT);
@@ -74,10 +72,6 @@ static void drawBattery(int px) {
     canvas.fillRoundRect(bx + 4, by + 4, fw, bh - 8, 3, charging ? C_BAR_PREV : C_BAR_TODAY);
   }
   if (charging) drawBolt(bx + (bw - 11) / 2, by + 3, 22, C_TEXT);
-
-  char buf[8];
-  snprintf(buf, sizeof(buf), "%d%%", pct);
-  drawText(buf, bx + (bw + 5) / 2, by + bh + 8, TC_DATUM, FS_LABEL, C_TEXT_SOFT, C_PANEL);
 }
 
 // Temperatura: parte intera grande, cifra decimale piu' piccola (allineata alla linea
@@ -113,10 +107,9 @@ static void drawHeader() {
   drawPanel(485, 8, 140, 112);  // umidita' (mai oltre il 99%: due cifre)
   drawPanel(635, 8, 158, 112);  // previsione meteo di oggi
   drawPanel(803, 8, 142, 112);  // batteria e stato
-  canvas.drawFastVLine(875, 24, 80, C_GRID);  // separa la batteria dalle icone di stato
 
   drawWeatherIcon(635 + 158 / 2, 64, weatherCode, C_TEXT);
-  drawStatusPanel(875, 70);
+  drawStatusIcons(803 + 142 / 2);
 
   // ora e data
   snprintf(buf, sizeof(buf), "%02d:%02d", (int)t.hour, (int)t.min);
@@ -134,7 +127,7 @@ static void drawHeader() {
   drawText("Temperatura", 305, 82, TL_DATUM, FS_LABEL, C_TEXT_SOFT, C_PANEL);
   drawText("Umidit\u00E0", 505, 82, TL_DATUM, FS_LABEL, C_TEXT_SOFT, C_PANEL);
 
-  drawBattery(803);
+  drawBattery(803 + 142 / 2);
 }
 
 void drawClockPanel() {
