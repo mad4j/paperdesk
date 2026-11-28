@@ -24,12 +24,14 @@
 #define CPU_FREQ_MHZ 80
 
 // 1 = deep sleep tra un minuto e l'altro: l'ESP32 si spegne quasi del tutto e si
-// risveglia da solo al minuto successivo o con il tasto centrale. Lo stato e'
-// conservato in memoria RTC. Ha la precedenza su LIGHT_SLEEP.
+// risveglia da solo al minuto successivo o con la ghiera laterale (G37 / G39). Lo
+// stato e' conservato in memoria RTC. Ha la precedenza su LIGHT_SLEEP. Il tasto
+// centrale non puo' svegliare: per la configurazione WiFi si sveglia con la ghiera
+// e poi si tiene premuto il tasto centrale.
 #define DEEP_SLEEP 1
 
-// 1 = tra un minuto e l'altro l'ESP32 dorme (light sleep) e si sveglia da solo
-// al minuto successivo o alla pressione del tasto centrale.
+// 1 = alternativa al deep sleep, meno spinta: tra un minuto e l'altro l'ESP32 dorme
+// (light sleep) e si sveglia da solo o con un tasto qualsiasi.
 #define LIGHT_SLEEP 1
 
 // 1 = il controller e-ink (IT8951) resta in standby tra un aggiornamento e l'altro.
@@ -39,6 +41,17 @@
 // aggiorna ogni LOW_BATTERY_REFRESH_MIN minuti e si salta la sincronizzazione NTP.
 #define LOW_BATTERY_PCT 15
 #define LOW_BATTERY_REFRESH_MIN 5
+
+// ---------- Pannelli ----------
+// Si cambia pannello con la ghiera laterale (G37 = precedente, G39 = successivo). I
+// puntini in fondo allo schermo compaiono al cambio e scompaiono dopo BULLETS_HIDE_MS
+// millisecondi.
+#define BULLETS_HIDE_MS 3000
+
+// Pannello "Fortune": citazione del giorno. L'indirizzo e' il database delle citazioni
+// del sito https://mad4j.github.io/fortune-js/; la scelta del giorno usa lo stesso
+// algoritmo del sito, quindi si vede la stessa citazione.
+#define FORTUNE_URL "https://mad4j.github.io/fortune-js/quotes.json"
 
 // ---------- Grafici ----------
 // Un campione ogni SAMPLE_INTERVAL_MIN minuti (deve dividere 60).

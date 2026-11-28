@@ -1,0 +1,47 @@
+#pragma once
+
+#include <M5EPD.h>
+
+constexpr int W = 960;
+constexpr int H = 540;
+
+extern M5EPD_Canvas canvas;
+
+// Palette in toni di grigio (0 = bianco, 15 = nero)
+constexpr uint8_t C_PANEL = 2;       // fondo dei riquadri
+constexpr uint8_t C_BORDER = 5;      // bordo dei riquadri
+constexpr uint8_t C_GRID = 4;        // griglia dei grafici
+constexpr uint8_t C_TEXT = 13;       // testo principale
+constexpr uint8_t C_TEXT_SOFT = 9;   // etichette
+constexpr uint8_t C_BAR_PREV = 6;    // barre di ieri
+constexpr uint8_t C_BAR_TODAY = 11;  // barre di oggi
+constexpr uint8_t C_BAR_NOW = 14;    // barra dell'ora corrente
+
+// Dimensioni del testo in pixel
+constexpr uint16_t FS_TIME = 80;
+constexpr uint16_t FS_VALUE = 60;
+constexpr uint16_t FS_UNIT = FS_VALUE / 2;
+constexpr uint16_t FS_TITLE = 28;
+constexpr uint16_t FS_DATE = 26;
+constexpr uint16_t FS_LABEL = 22;
+constexpr uint16_t FS_SMALL = 20;
+constexpr uint16_t FS_QUOTE_L = 54;  // citazioni, dalla piu' grande alla piu' piccola
+constexpr uint16_t FS_QUOTE_M = 44;
+constexpr uint16_t FS_QUOTE_S = 36;
+
+void initFonts();
+
+// Disegna testo sfumato da `fg` a `bg` (livelli di grigio 0-15): `bg` deve
+// essere il colore della superficie sottostante.
+// Con datum TL restituisce la larghezza del testo disegnato.
+int drawText(const char* s, int x, int y, uint8_t datum, uint16_t size,
+             uint8_t fg, uint8_t bg);
+
+void drawPanel(int x, int y, int w, int h);
+
+// Valore grande seguito dall'unita' di misura.
+void drawValue(const char* num, const char* unit, int x, int y);
+
+// Invia il canvas allo schermo. Ogni tanto (o con `full`) fa un refresh completo
+// per eliminare l'effetto "fantasma" dell'e-ink.
+void pushScreen(bool full);
