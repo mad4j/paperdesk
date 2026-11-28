@@ -21,13 +21,14 @@ constexpr uint8_t C_BAR_NOW = 14;    // barra dell'ora corrente
 constexpr uint16_t FS_TIME = 80;
 constexpr uint16_t FS_VALUE = 60;
 constexpr uint16_t FS_UNIT = FS_VALUE / 2;
+constexpr uint16_t FS_DECIMAL = FS_VALUE * 2 / 3;  // cifra dopo il punto decimale
 constexpr uint16_t FS_TITLE = 28;
 constexpr uint16_t FS_DATE = 26;
 constexpr uint16_t FS_LABEL = 22;
 constexpr uint16_t FS_SMALL = 20;
-constexpr uint16_t FS_QUOTE_L = 54;  // citazioni, dalla piu' grande alla piu' piccola
-constexpr uint16_t FS_QUOTE_M = 44;
-constexpr uint16_t FS_QUOTE_S = 36;
+constexpr uint16_t FS_QUOTE_L = 40;  // citazioni, dalla piu' grande alla piu' piccola
+constexpr uint16_t FS_QUOTE_M = 32;
+constexpr uint16_t FS_QUOTE_S = 26;
 
 void initFonts();
 

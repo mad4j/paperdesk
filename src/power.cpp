@@ -81,12 +81,9 @@ void wakeInit() {
   M5.BatteryADCBegin();
 }
 
-WakeButton wakeButton() {
-  switch (esp_sleep_get_wakeup_cause()) {
-    case ESP_SLEEP_WAKEUP_EXT0: return WAKE_UP;
-    case ESP_SLEEP_WAKEUP_EXT1: return WAKE_DOWN;
-    default: return WAKE_NONE;
-  }
+bool wokeByButton() {
+  esp_sleep_wakeup_cause_t c = esp_sleep_get_wakeup_cause();
+  return c == ESP_SLEEP_WAKEUP_EXT0 || c == ESP_SLEEP_WAKEUP_EXT1;
 }
 
 // Dorme fino al prossimo aggiornamento dello schermo (inizio del prossimo minuto, o del
@@ -108,8 +105,8 @@ static void deepSleepUntilNextRefresh() {
   esp_deep_sleep_start();
 }
 
-void idleWait(uint32_t uiTimeoutMs) {
-  if (uiTimeoutMs > 0 || anyButtonDown()) {
+void idleWait(uint32_t awakeMs) {
+  if (awakeMs > 0 || anyButtonDown()) {
     delay(30);
     return;
   }
@@ -120,9 +117,9 @@ void idleWait(uint32_t uiTimeoutMs) {
 
 bool isWarmBoot() { return false; }
 void wakeInit() {}
-WakeButton wakeButton() { return WAKE_NONE; }
+bool wokeByButton() { return false; }
 
-void idleWait(uint32_t uiTimeoutMs) {
+void idleWait(uint32_t awakeMs) {
 #if LIGHT_SLEEP
   // finche' un tasto e' premuto non si dorme: la pressione lunga va letta
   if (anyButtonDown()) {
@@ -132,7 +129,7 @@ void idleWait(uint32_t uiTimeoutMs) {
   rtc_time_t t;
   M5.RTC.getTime(&t);
   uint32_t ms = (60 - t.sec) * 1000UL + 100;
-  if (uiTimeoutMs > 0 && uiTimeoutMs < ms) ms = uiTimeoutMs;
+  if (awakeMs > 0 && awakeMs < ms) ms = awakeMs;
   esp_sleep_enable_timer_wakeup((uint64_t)ms * 1000ULL);
   gpio_wakeup_enable((gpio_num_t)M5EPD_KEY_LEFT_PIN, GPIO_INTR_LOW_LEVEL);
   gpio_wakeup_enable((gpio_num_t)M5EPD_KEY_PUSH_PIN, GPIO_INTR_LOW_LEVEL);

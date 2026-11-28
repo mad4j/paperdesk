@@ -19,8 +19,12 @@ void initFonts() {
     const struct { uint16_t size, cache; } renders[] = {
         {FS_TIME, 16},      {FS_VALUE, 32},     {FS_TITLE, 64},   {FS_DATE, 64},
         {FS_LABEL, 64},     {FS_SMALL, 64},     {FS_UNIT, 16},    {FS_QUOTE_L, 48},
-        {FS_QUOTE_M, 48},   {FS_QUOTE_S, 48}};
+        {FS_QUOTE_M, 48},   {FS_QUOTE_S, 48},   {FS_DECIMAL, 16}};
+    // alcune dimensioni coincidono (es. testo della data e citazione piccola): un corpo
+    // gia' creato si salta, perche' createRender() fallirebbe e farebbe ripiegare
+    // tutta l'app sul font a bitmap
     for (const auto& r : renders) {
+      if (canvas.isRenderExist(r.size)) continue;
       fontOk = canvas.createRender(r.size, r.cache) == ESP_OK && fontOk;
     }
   }

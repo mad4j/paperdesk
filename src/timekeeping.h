@@ -24,10 +24,6 @@ bool ensureTime();
 void scheduleSync(bool ok);
 bool syncDue();
 
-// Numero progressivo del giorno locale corrente (calcolato a mezzogiorno per
-// evitare errori dovuti al cambio dell'ora legale).
-int32_t dayNumber();
-
 // Giorno UTC corrente (giorni dall'epoca), come Date.now() / 86400000 in JavaScript.
 int32_t utcDayNumber();
 

@@ -1,4 +1,5 @@
-// Pannello "Fortune": la citazione del giorno, centrata e a capo automatico.
+// Riquadro "Fortune": la citazione del giorno, centrata e a capo automatico, con
+// l'icona del sito come watermark in basso a destra.
 
 #include "ui.h"
 #include "display.h"
@@ -22,7 +23,7 @@ static int estimateWidth(const String& s, int size) {
   return (int)(w * size);
 }
 
-static const int MAX_LINES = 10;
+static const int MAX_LINES = 12;
 
 // Divide `text` in righe larghe al massimo `maxW`; restituisce il numero di righe.
 static int wrapText(const String& text, int size, int maxW, String* lines) {
@@ -48,9 +49,9 @@ static int wrapText(const String& text, int size, int maxW, String* lines) {
   return n;
 }
 
-// Icona del sito come watermark in basso a destra. Si disegna dopo il testo e solo
-// sui pixel ancora vuoti (sfondo del pannello): cosi' resta dietro alle scritte, in
-// un grigio tenue, senza che le caselle dei caratteri la cancellino.
+// Icona del sito come watermark. Si disegna dopo il testo e solo sui pixel ancora
+// vuoti (sfondo del pannello): cosi' resta dietro alle scritte, in un grigio tenue,
+// senza che le caselle dei caratteri la cancellino.
 static void drawWatermark(int x0, int y0) {
   const int darkest = 6;  // tono del tratto pieno
   for (int y = 0; y < WATERMARK_SIZE; y++) {
@@ -63,18 +64,18 @@ static void drawWatermark(int x0, int y0) {
   }
 }
 
-void drawFortunePanel() {
-  const int px = 15, py = 8, pw = 930, ph = 494;
+void drawFortuneCard(int px, int py, int pw, int ph) {
   const int cx = px + pw / 2;
   drawPanel(px, py, pw, ph);
+  const int wx = px + pw - WATERMARK_SIZE - 12, wy = py + ph - WATERMARK_SIZE - 12;
 
   Quote q;
   if (!fortuneLoad(q)) {
-    drawText("Nessuna citazione disponibile", cx, py + ph / 2 - 30, TC_DATUM, FS_QUOTE_S, C_TEXT, C_PANEL);
-    drawText(wifiSsid.length() == 0 ? "Configura il WiFi: tasto centrale premuto 2 s"
+    drawText("Nessuna citazione", cx, py + ph / 2 - 30, TC_DATUM, FS_QUOTE_S, C_TEXT, C_PANEL);
+    drawText(wifiSsid.length() == 0 ? "Configura il WiFi (tasto centrale 2 s)"
                                     : "Verr\u00E0 scaricata appena possibile",
-             cx, py + ph / 2 + 25, TC_DATUM, FS_DATE, C_TEXT_SOFT, C_PANEL);
-    drawWatermark(px + pw - WATERMARK_SIZE - 20, py + ph - WATERMARK_SIZE - 20);
+             cx, py + ph / 2 + 10, TC_DATUM, FS_LABEL, C_TEXT_SOFT, C_PANEL);
+    drawWatermark(wx, wy);
     return;
   }
 
@@ -82,11 +83,11 @@ void drawFortunePanel() {
   const String text = "\u201C" + q.text + "\u201D";
 
   // il corpo piu' grande che sta nell'altezza disponibile
-  const int maxW = pw - 110;
-  const int availH = ph - 130;
-  const uint16_t sizes[] = {FS_QUOTE_L, FS_QUOTE_M, FS_QUOTE_S};
+  const int maxW = pw - 50;
+  const int availH = ph - 90;
+  const uint16_t sizes[] = {FS_QUOTE_L, FS_QUOTE_M, FS_QUOTE_S, FS_LABEL};
   String lines[MAX_LINES];
-  int size = sizes[2], n = 0;
+  int size = FS_LABEL, n = 0;
   for (uint16_t s : sizes) {
     size = s;
     n = wrapText(text, s, maxW, lines);
@@ -94,12 +95,12 @@ void drawFortunePanel() {
   }
   const int lineH = size * 5 / 4;
 
-  const int blockH = n * lineH + 30 + FS_TITLE;
+  const int blockH = n * lineH + 24 + FS_DATE;
   int y = py + (ph - blockH) / 2;
   for (int i = 0; i < n; i++) {
     drawText(lines[i].c_str(), cx, y, TC_DATUM, size, C_TEXT, C_PANEL);
     y += lineH;
   }
-  drawText(q.author.c_str(), cx, y + 30, TC_DATUM, FS_TITLE, C_TEXT_SOFT, C_PANEL);
-  drawWatermark(px + pw - WATERMARK_SIZE - 20, py + ph - WATERMARK_SIZE - 20);
+  drawText(q.author.c_str(), cx, y + 24, TC_DATUM, FS_DATE, C_TEXT_SOFT, C_PANEL);
+  drawWatermark(wx, wy);
 }

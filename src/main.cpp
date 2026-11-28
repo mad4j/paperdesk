@@ -1,15 +1,14 @@
 // PaperDesk - mini stazione da scrivania per M5Paper
-// Pannelli: "Orologio" (ora, data, temperatura e umidita' correnti e il loro
-// andamento) e "Fortune" (citazione del giorno). Si cambia pannello con la ghiera
-// laterale (G37 = precedente, G39 = successivo).
+// Un'unica schermata: ora, data, temperatura, umidita', meteo, batteria e stato WiFi
+// in alto; calendario e citazione del giorno (Fortune) sotto.
 
 #include <M5EPD.h>
 #include "config.h"
 #include "display.h"
 #include "fortune.h"
-#include "history.h"
 #include "net.h"
 #include "power.h"
+#include "sensor.h"
 #include "storage.h"
 #include "timekeeping.h"
 #include "ui.h"
@@ -18,10 +17,16 @@
 
 static RTC_DATA_ATTR int lastMinute = -1;
 
-// Dopo un risveglio con la ghiera ancora premuta, la pressione e' gia' stata gestita:
-// quella rilevata dal loop va ignorata.
-static bool ignoreUpPress = false;
-static bool ignoreDownPress = false;
+// Con il deep sleep il tasto centrale non puo' svegliare il dispositivo: dopo un
+// risveglio con la ghiera (o la pressione di un tasto) si resta svegli per qualche
+// secondo, il tempo di tenere premuto il tasto centrale per la configurazione WiFi.
+static const uint32_t AWAKE_WINDOW_MS = 8000;
+static uint32_t awakeUntil = 0;
+
+static uint32_t awakeLeftMs() {
+  int32_t left = (int32_t)(awakeUntil - millis());
+  return awakeUntil != 0 && left > 0 ? (uint32_t)left : 0;
+}
 
 // =====================================================================
 //  Azioni
@@ -33,7 +38,6 @@ static void syncClock(bool fullFirst = false) {
   bool ok = syncTimeNtp();
   syncing = false;
   scheduleSync(ok);
-  checkDayRollover();
   render(true);
 }
 
@@ -51,49 +55,35 @@ static void openWifiSetup() {
 }
 
 static void refreshFortune() {
-  bool ok = fortuneRefresh();
-  if (ok && curPanel == PANEL_FORTUNE) render(false);
+  if (fortuneRefresh()) render(false);
 }
 
 static void refreshWeather() {
-  bool ok = weatherRefresh();
-  if (ok && curPanel == PANEL_CLOCK) render(false);
+  if (weatherRefresh()) render(false);
 }
 
-// Elaborazione di un cambio di minuto: storico, sensore, stato batteria, schermo.
+// Elaborazione di un cambio di minuto: sensore, stato batteria, schermo.
 // `elapsed` puo' essere > 1 se si e' dormito piu' a lungo (modalita' batteria scarica).
-static void minuteTick(const rtc_time_t& t, bool draw = true) {
+static void minuteTick(const rtc_time_t& t) {
   int elapsed = (t.min - lastMinute + 60) % 60;
   lastMinute = t.min;
   if (minutesToSync > -1000) minutesToSync -= elapsed;
   if (minutesToFortune > -1000) minutesToFortune -= elapsed;
   if (minutesToWeather > -1000) minutesToWeather -= elapsed;
 
-  checkDayRollover();
   readSensor();
   updateCharging();
-  if (sampleDue()) recordSample();
 
-  // il pannello Fortune e' statico: non serve ridisegnarlo ogni minuto
   int every = lowBattery ? LOW_BATTERY_REFRESH_MIN : 1;
-  if (draw && curPanel == PANEL_CLOCK && t.min % every == 0) render();
+  if (t.min % every == 0) render();
 }
 
-// Ghiera laterale: su = pannello precedente, giu' = successivo.
 // Tasto centrale premuto 2 secondi: configurazione WiFi.
 static void handleInput() {
-  if (M5.BtnP.pressedFor(2000)) {
-    openWifiSetup();
-    return;
+  if (M5.BtnL.isPressed() || M5.BtnR.isPressed() || M5.BtnP.isPressed()) {
+    awakeUntil = millis() + AWAKE_WINDOW_MS;
   }
-  if (M5.BtnL.wasPressed()) {
-    if (ignoreUpPress) ignoreUpPress = false;
-    else changePanel(-1, false);
-  }
-  if (M5.BtnR.wasPressed()) {
-    if (ignoreDownPress) ignoreDownPress = false;
-    else changePanel(1, false);
-  }
+  if (M5.BtnP.pressedFor(2000)) openWifiSetup();
 }
 
 // =====================================================================
@@ -122,17 +112,8 @@ static void warmStart() {
       M5.RTC.getTime(&t);
     }
   }
-
-  // la ghiera che ha svegliato il dispositivo cambia pannello
-  WakeButton wb = wakeButton();
-  if (t.min != lastMinute) minuteTick(t, wb == WAKE_NONE);
-  if (wb == WAKE_UP) {
-    ignoreUpPress = digitalRead(M5EPD_KEY_LEFT_PIN) == LOW;
-    changePanel(-1, false);
-  } else if (wb == WAKE_DOWN) {
-    ignoreDownPress = digitalRead(M5EPD_KEY_RIGHT_PIN) == LOW;
-    changePanel(1, false);
-  }
+  if (t.min != lastMinute) minuteTick(t);
+  if (wokeByButton()) awakeUntil = millis() + AWAKE_WINDOW_MS;
 }
 #endif
 
@@ -157,9 +138,7 @@ void setup() {
   canvas.createCanvas(W, H);
   initFonts();
 
-  curPanel = PANEL_CLOCK;
   storageBegin();
-  loadHistory();
   loadWifi();
   fortuneInit();
   weatherInit();
@@ -180,13 +159,11 @@ void setup() {
   scheduleSync(synced);
   minutesToFortune = 0;
   weatherLocationChanged();  // all'avvio la posizione si ricava di nuovo dall'IP
-  checkDayRollover();
 
   rtc_time_t t;
   M5.RTC.getTime(&t);
   lastMinute = t.min;
 
-  recordSample();
   render(true);
 }
 
@@ -196,7 +173,6 @@ void loop() {
   if (syncDue()) syncClock();
   if (fortuneDue()) refreshFortune();
   if (weatherDue()) refreshWeather();
-  uiTick();
 
   // controlla il minuto dell'RTC una volta al secondo
   static uint32_t lastCheck = 0;
@@ -206,5 +182,5 @@ void loop() {
     M5.RTC.getTime(&t);
     if (t.min != lastMinute) minuteTick(t);
   }
-  idleWait(uiPendingMs());
+  idleWait(awakeLeftMs());
 }

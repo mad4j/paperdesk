@@ -1,13 +1,13 @@
-// Pannello "Orologio": ora, data, temperatura, umidita', batteria, stato WiFi
-// e grafici dell'andamento di temperatura e umidita'.
+// Schermata "Orologio": barra in alto (ora, data, temperatura, umidita', meteo,
+// batteria, stato WiFi) e, sotto, calendario e citazione del giorno.
 
 #include "ui.h"
 #include <M5EPD.h>
 #include "config.h"
 #include "display.h"
-#include "history.h"
 #include "net.h"
 #include "power.h"
+#include "sensor.h"
 #include "timekeeping.h"
 #include "weather.h"
 
@@ -80,6 +80,26 @@ static void drawBattery(int px) {
   drawText(buf, bx + (bw + 5) / 2, by + bh + 8, TC_DATUM, FS_LABEL, C_TEXT_SOFT, C_PANEL);
 }
 
+// Temperatura: parte intera grande, cifra decimale piu' piccola (allineata alla linea
+// di base) e unita' in alto, come per gli altri valori. Il margine di qualche pixel
+// evita che lo sfondo di un pezzo cancelli l'ultima cifra del precedente.
+static void drawTemperature(float temp, int x, int y) {
+  char buf[12];
+  snprintf(buf, sizeof(buf), "%.1f", constrain(temp, -99.9f, 99.9f));
+  char* dot = strchr(buf, '.');
+  char frac[4] = ".0";
+  if (dot) {
+    strncpy(frac, dot, sizeof(frac) - 1);
+    *dot = 0;
+  }
+  int w = drawText(buf, x, y, TL_DATUM, FS_VALUE, C_TEXT, C_PANEL);
+  // le cifre poggiano sulla linea di base a ~99% del corpo: si allinea il fondo
+  int wf = drawText(frac, x + w + 2, y + (FS_VALUE - FS_DECIMAL) * 99 / 100, TL_DATUM,
+                    FS_DECIMAL, C_TEXT, C_PANEL);
+  const int topShift = (FS_VALUE - FS_UNIT) * 27 / 100;
+  drawText("\u00B0C", x + w + wf + 6, y + topShift, TL_DATUM, FS_UNIT, C_TEXT, C_PANEL);
+}
+
 static void drawHeader() {
   rtc_time_t t;
   rtc_date_t d;
@@ -89,13 +109,13 @@ static void drawHeader() {
   char buf[48];
 
   drawPanel(15, 8, 260, 112);
-  drawPanel(285, 8, 215, 112);
-  drawPanel(510, 8, 140, 112);  // umidita' (mai oltre il 99%: due cifre)
-  drawPanel(660, 8, 133, 112);  // previsione meteo di oggi
+  drawPanel(285, 8, 190, 112);  // temperatura (mai oltre 99.9)
+  drawPanel(485, 8, 140, 112);  // umidita' (mai oltre il 99%: due cifre)
+  drawPanel(635, 8, 158, 112);  // previsione meteo di oggi
   drawPanel(803, 8, 142, 112);  // batteria e stato
   canvas.drawFastVLine(875, 24, 80, C_GRID);  // separa la batteria dalle icone di stato
 
-  drawWeatherIcon(660 + 133 / 2, 64, weatherCode, C_TEXT);
+  drawWeatherIcon(635 + 158 / 2, 64, weatherCode, C_TEXT);
   drawStatusPanel(875, 70);
 
   // ora e data
@@ -107,113 +127,18 @@ static void drawHeader() {
   drawText(buf, 35, 84, TL_DATUM, FS_DATE, C_TEXT_SOFT, C_PANEL);
 
   // temperatura e umidita' correnti
-  snprintf(buf, sizeof(buf), "%.1f", curTemp);
-  drawValue(buf, "\u00B0C", 305, 16);
+  drawTemperature(curTemp, 305, 16);
   snprintf(buf, sizeof(buf), "%.0f", min(curHum, 99.0f));
-  drawValue(buf, "%", 530, 16);
+  drawValue(buf, "%", 505, 16);
 
   drawText("Temperatura", 305, 82, TL_DATUM, FS_LABEL, C_TEXT_SOFT, C_PANEL);
-  drawText("Umidit\u00E0", 530, 82, TL_DATUM, FS_LABEL, C_TEXT_SOFT, C_PANEL);
+  drawText("Umidit\u00E0", 505, 82, TL_DATUM, FS_LABEL, C_TEXT_SOFT, C_PANEL);
 
   drawBattery(803);
 }
 
-static void drawBar(int x, int baseY, int w, int h, uint8_t color) {
-  if (h < 1) h = 1;
-  if (h >= 6) {
-    canvas.fillRoundRect(x, baseY - h, w, h, 2, color);
-  } else {
-    canvas.fillRect(x, baseY - h, w, h, color);
-  }
-}
-
-// Grafico a barre giornaliero (asse X = ore del giorno): per ogni ora una barra
-// per ieri e una per oggi, affiancate. L'asse Y si adatta ai dati: arrotondato
-// a multipli di `snap`, con ampiezza minima `minSpan`, limitato a [limLo, limHi].
-static void drawChart(const char* title, int px, int py, int pw, int ph,
-                      const int16_t* today, const int16_t* prev, float snap,
-                      float minSpan, float limLo, float limHi, int decimals) {
-  char buf[32];
-  drawText(title, px - 60, py - 46, TL_DATUM, FS_TITLE, C_TEXT, C_PANEL);
-
-  // legenda
-  int lx = px + pw - 150, ly = py - 30;
-  canvas.fillRoundRect(lx, ly - 7, 14, 14, 3, C_BAR_PREV);
-  drawText("ieri", lx + 20, ly, ML_DATUM, FS_SMALL, C_TEXT_SOFT, C_PANEL);
-  lx += 80;
-  canvas.fillRoundRect(lx, ly - 7, 14, 14, 3, C_BAR_TODAY);
-  drawText("oggi", lx + 20, ly, ML_DATUM, FS_SMALL, C_TEXT_SOFT, C_PANEL);
-
-  float avgToday[24], avgPrev[24];
-  hourlyAverage(today, avgToday);
-  hourlyAverage(prev, avgPrev);
-
-  // intervallo dell'asse Y su entrambe le serie
-  float lo = 1e9f, hi = -1e9f;
-  for (int h = 0; h < 24; h++) {
-    for (float v : {avgToday[h], avgPrev[h]}) {
-      if (isnan(v)) continue;
-      lo = min(lo, v);
-      hi = max(hi, v);
-    }
-  }
-  if (hi < lo) {
-    lo = 0;
-    hi = minSpan;
-  }
-  float mid = (lo + hi) / 2;
-  if (hi - lo < minSpan) {
-    lo = mid - minSpan / 2;
-    hi = mid + minSpan / 2;
-  }
-  lo = floorf(lo / snap) * snap - snap;  // un gradino sotto il minimo: la barra piu' bassa resta visibile
-  hi = ceilf(hi / snap) * snap;
-  if (lo < limLo) lo = limLo;
-  if (hi > limHi) hi = limHi;
-  if (hi <= lo) hi = lo + snap;
-
-  // griglia orizzontale e valori sull'asse Y
-  for (int k = 0; k < 3; k++) {
-    int y = py + ph - k * ph / 2;
-    if (k > 0) canvas.drawFastHLine(px, y, pw, C_GRID);
-    snprintf(buf, sizeof(buf), "%.*f", decimals, lo + k * (hi - lo) / 2);
-    drawText(buf, px - 8, y, MR_DATUM, FS_SMALL, C_TEXT_SOFT, C_PANEL);
-  }
-
-  // barre: ieri (grigio chiaro) a sinistra, oggi (grigio scuro) a destra;
-  // l'ora corrente e' evidenziata con il tono piu' scuro
-  const int baseY = py + ph;
-  const int nowHour = currentSlot() * SAMPLE_INTERVAL_MIN / 60;
-  for (int h = 0; h < 24; h++) {
-    int x0 = px + h * pw / 24;
-    int slotW = px + (h + 1) * pw / 24 - x0;
-    int bw = (slotW - 3) / 2;
-    float v[2] = {avgPrev[h], avgToday[h]};
-    for (int s = 0; s < 2; s++) {
-      if (isnan(v[s])) continue;
-      float c = constrain(v[s], lo, hi);
-      int bh = (int)((c - lo) / (hi - lo) * (ph - 4));
-      uint8_t color = s == 0 ? C_BAR_PREV : (h == nowHour ? C_BAR_NOW : C_BAR_TODAY);
-      drawBar(x0 + 1 + s * (bw + 1), baseY, bw, bh, color);
-    }
-  }
-
-  // linea di base e ore del giorno
-  canvas.drawFastHLine(px, baseY, pw, C_BORDER);
-  for (int h = 0; h <= 24; h += 6) {
-    int x = px + h * pw / 24;
-    canvas.drawFastVLine(x, baseY, 5, C_BORDER);
-    snprintf(buf, sizeof(buf), "%02d", h);
-    drawText(buf, x, baseY + 8, TC_DATUM, FS_SMALL, C_TEXT_SOFT, C_PANEL);
-  }
-}
-
 void drawClockPanel() {
   drawHeader();
-  drawPanel(15, 132, 460, 370);
-  drawPanel(485, 132, 460, 370);
-  drawChart("Temperatura", 90, 190, 375, 270, hist.temp, hist.tempPrev, 1.0f,
-            4.0f, -50.0f, 100.0f, 1);
-  drawChart("Umidit\u00E0", 560, 190, 375, 270, hist.hum, hist.humPrev, 5.0f, 10.0f,
-            0.0f, 100.0f, 0);
+  drawCalendar(15, 132, 460, 370);
+  drawFortuneCard(485, 132, 460, 370);
 }

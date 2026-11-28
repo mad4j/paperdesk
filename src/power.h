@@ -19,13 +19,11 @@ bool isWarmBoot();
 // Inizializzazione leggera dopo un deep sleep, al posto di M5.begin().
 void wakeInit();
 
-// Tasto della ghiera che ha svegliato il dispositivo dal deep sleep.
-enum WakeButton { WAKE_NONE, WAKE_UP, WAKE_DOWN };
-WakeButton wakeButton();
+// true se il dispositivo e' stato svegliato dal deep sleep da un tasto (ghiera).
+bool wokeByButton();
 
 // Pausa a basso consumo tra un'iterazione del loop e la successiva: dorme fino
 // all'inizio del minuto successivo (light sleep o deep sleep, secondo config.h) e si
-// sveglia prima per la ghiera laterale. Con `uiTimeoutMs` > 0 c'e' un'azione
-// dell'interfaccia in sospeso: il light sleep dura al massimo quel tempo, il deep
-// sleep viene rimandato.
-void idleWait(uint32_t uiTimeoutMs);
+// sveglia prima per la ghiera laterale. Con `awakeMs` > 0 si resta svegli ancora per
+// quel tempo (il deep sleep viene rimandato, il light sleep dura al massimo quanto).
+void idleWait(uint32_t awakeMs);

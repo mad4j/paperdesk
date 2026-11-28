@@ -90,17 +90,6 @@ bool syncDue() {
   return wifiSsid.length() > 0 && !lowBattery && minutesToSync <= 0;
 }
 
-int32_t dayNumber() {
-  rtc_date_t d;
-  M5.RTC.getDate(&d);
-  struct tm ti = {};
-  ti.tm_year = d.year - 1900;
-  ti.tm_mon = d.mon - 1;
-  ti.tm_mday = d.day;
-  ti.tm_hour = 12;
-  return (int32_t)(mktime(&ti) / 86400);
-}
-
 int32_t utcDayNumber() {
   rtc_date_t d;
   rtc_time_t t;

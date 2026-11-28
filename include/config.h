@@ -27,7 +27,7 @@
 // risveglia da solo al minuto successivo o con la ghiera laterale (G37 / G39). Lo
 // stato e' conservato in memoria RTC. Ha la precedenza su LIGHT_SLEEP. Il tasto
 // centrale non puo' svegliare: per la configurazione WiFi si sveglia con la ghiera
-// e poi si tiene premuto il tasto centrale.
+// e, entro pochi secondi, si tiene premuto il tasto centrale.
 #define DEEP_SLEEP 1
 
 // 1 = alternativa al deep sleep, meno spinta: tra un minuto e l'altro l'ESP32 dorme
@@ -42,15 +42,10 @@
 #define LOW_BATTERY_PCT 15
 #define LOW_BATTERY_REFRESH_MIN 5
 
-// ---------- Pannelli ----------
-// Si cambia pannello con la ghiera laterale (G37 = precedente, G39 = successivo). I
-// puntini in fondo allo schermo compaiono al cambio e scompaiono dopo BULLETS_HIDE_MS
-// millisecondi.
-#define BULLETS_HIDE_MS 3000
-
-// Pannello "Fortune": citazione del giorno. L'indirizzo e' il database delle citazioni
-// del sito https://mad4j.github.io/fortune-js/; la scelta del giorno usa lo stesso
-// algoritmo del sito, quindi si vede la stessa citazione.
+// ---------- Fortune ----------
+// Citazione del giorno. L'indirizzo e' il database delle citazioni del sito
+// https://mad4j.github.io/fortune-js/; la scelta del giorno usa lo stesso algoritmo
+// del sito, quindi si vede la stessa citazione.
 #define FORTUNE_URL "https://mad4j.github.io/fortune-js/quotes.json"
 
 // ---------- Meteo ----------
@@ -61,8 +56,3 @@
 #define WEATHER_LAT 41.9028
 #define WEATHER_LON 12.4964
 #define WEATHER_REFRESH_HOURS 6
-
-// ---------- Grafici ----------
-// Un campione ogni SAMPLE_INTERVAL_MIN minuti (deve dividere 60).
-// I grafici a barre mostrano la media oraria di oggi e di ieri.
-#define SAMPLE_INTERVAL_MIN 10
