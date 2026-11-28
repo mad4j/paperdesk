@@ -5,14 +5,14 @@ Mini stazione da scrivania per il tuo M5Paper (e-ink 4.7"). Un'unica schermata c
 ## Schermata
 
 ### Barra in alto
-- **Ora e data** (RTC interno)
+- **Ora** (RTC interno) nella barra in alto e **data completa** come titolo del calendario
 - **Temperatura e umidità correnti** (sensore SHT30; non si tiene storico). La cifra decimale della temperatura è più piccola
 - **Previsione meteo di oggi**: icona (sereno, parzialmente nuvoloso, coperto, nebbia, pioggia, neve, temporale). Dati da [Open-Meteo](https://open-meteo.com/) (gratuito, senza chiave). La posizione si ricava dall'indirizzo IP (ipwho.is) all'avvio e quando cambiano le impostazioni di rete. La previsione si aggiorna ogni `WEATHER_REFRESH_HOURS` ore e dopo mezzanotte; l'ultima resta salvata in memoria
 - **Batteria**: icona compatta in alto nel riquadro, con il livello di carica e un fulmine quando è in carica
 - **Stato**: sotto la batteria, l'icona Wi-Fi (scura mentre il dispositivo è collegato, chiara e barrata se il WiFi non è configurato o l'ultima sincronizzazione è fallita) e l'icona di un orologio, sempre visibile: scura mentre l'ora si sincronizza, chiara altrimenti
 
 ### Calendario
-Il mese corrente (settimane da lunedì), più la settimana precedente e quella successiva in tono attenuato. Il giorno di oggi è evidenziato (sfondo scuro) e le **festività italiane** hanno lo sfondo grigio: Capodanno, Epifania, Pasqua e Lunedì dell'Angelo (calcolate), 25 aprile, 1° maggio, 2 giugno, Ferragosto, Ognissanti, Immacolata, Natale e Santo Stefano.
+Il mese corrente (settimane da lunedì), più la settimana precedente e quella successiva in tono attenuato. Il giorno di oggi è cerchiato (il cerchio si sovrappone allo sfondo grigio se coincide con una festività) e le **festività italiane** hanno lo sfondo grigio: Capodanno, Epifania, Pasqua e Lunedì dell'Angelo (calcolate), 25 aprile, 1° maggio, 2 giugno, Ferragosto, Ognissanti, Immacolata, Natale e Santo Stefano.
 
 ### Fortune
 La citazione del giorno della pagina <https://mad4j.github.io/fortune-js/>, con l'icona del sito (il fumetto con le virgolette) come watermark in basso a destra, dietro al testo. La pagina è generata da JavaScript, quindi il dispositivo scarica `quotes.json` (una volta al giorno, con il WiFi configurato) e sceglie la citazione con lo stesso algoritmo del sito (stesso seed = giorno UTC): si vede la stessa citazione della pagina. La citazione resta salvata in memoria, quindi si legge anche senza rete.

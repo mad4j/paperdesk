@@ -18,7 +18,7 @@ constexpr uint8_t C_BAR_TODAY = 11;  // barre di oggi
 constexpr uint8_t C_BAR_NOW = 14;    // barra dell'ora corrente
 
 // Dimensioni del testo in pixel
-constexpr uint16_t FS_TIME = 80;
+constexpr uint16_t FS_TIME = 90;
 constexpr uint16_t FS_VALUE = 60;
 constexpr uint16_t FS_UNIT = FS_VALUE / 2;
 constexpr uint16_t FS_DECIMAL = FS_VALUE * 2 / 3;  // cifra dopo il punto decimale

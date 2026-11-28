@@ -1,6 +1,6 @@
-// Calendario: mese corrente (settimane da lunedi') piu' la settimana precedente e
-// la successiva in tono attenuato. Il giorno di oggi e' evidenziato e le festivita'
-// italiane hanno uno sfondo grigio.
+// Calendario: titolo con la data completa, poi il mese corrente (settimane da lunedi') piu' la settimana precedente e
+// la successiva in tono attenuato. Il giorno di oggi e' cerchiato e le festivita'
+// italiane hanno uno sfondo grigio (il cerchio si sovrappone allo sfondo).
 
 #include "ui.h"
 #include <M5EPD.h>
@@ -10,6 +10,8 @@ static const char* MONTH_NAMES[] = {"Gennaio", "Febbraio", "Marzo",     "Aprile"
                                     "Maggio",  "Giugno",   "Luglio",    "Agosto",
                                     "Settembre", "Ottobre", "Novembre", "Dicembre"};
 static const char* WEEKDAYS[] = {"Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"};
+static const char* WEEKDAYS_FULL[] = {"Luned\u00EC", "Marted\u00EC", "Mercoled\u00EC", "Gioved\u00EC",
+                                      "Venerd\u00EC", "Sabato", "Domenica"};
 
 // Giorni dall'epoca (1970-01-01) di una data del calendario gregoriano.
 static int32_t daysFromCivil(int y, int m, int d) {
@@ -70,7 +72,8 @@ void drawCalendar(int px, int py, int pw, int ph) {
   drawPanel(px, py, pw, ph);
 
   char buf[32];
-  snprintf(buf, sizeof(buf), "%s %d", MONTH_NAMES[(today.mon + 11) % 12], (int)today.year);
+  snprintf(buf, sizeof(buf), "%s %d %s %d", WEEKDAYS_FULL[(todayDays + 3) % 7], (int)today.day,
+           MONTH_NAMES[(today.mon + 11) % 12], (int)today.year);
   drawText(buf, px + 22, py + 14, TL_DATUM, FS_TITLE, C_TEXT, C_PANEL);
 
   // prima riga = settimana che precede il mese, ultima = settimana che lo segue
@@ -105,14 +108,17 @@ void drawCalendar(int px, int py, int pw, int ph) {
       uint8_t fg = inMonth ? C_TEXT : (holiday ? C_TEXT_SOFT : C_BAR_PREV);
       uint8_t bg = C_PANEL;
       if (holiday) bg = inMonth ? C_BAR_PREV : C_GRID;
-      if (isToday) {
-        bg = C_TEXT;
-        fg = 0;
-      }
       if (bg != C_PANEL) canvas.fillRoundRect(cx - 22, top + 2, 44, rowH - 4, 8, bg);
 
       snprintf(buf, sizeof(buf), "%d", d);
       drawText(buf, cx, top + (rowH - FS_LABEL) / 2, TC_DATUM, FS_LABEL, fg, bg);
+
+      // cerchio attorno al giorno corrente: si sovrappone allo sfondo delle festivita'
+      if (isToday) {
+        const int cy = top + rowH / 2 - FS_LABEL * 14 / 100;  // le cifre stanno sopra il centro del corpo
+        const int radius = min(colW / 2 - 4, rowH * 2 / 3);  // puo' sconfinare nelle righe vicine
+        for (int t = 0; t < 3; t++) canvas.drawCircle(cx, cy, radius - t, C_TEXT);
+      }
     }
   }
 }

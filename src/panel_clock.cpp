@@ -1,4 +1,4 @@
-// Schermata "Orologio": barra in alto (ora, data, temperatura, umidita', meteo,
+// Schermata "Orologio": barra in alto (ora, temperatura, umidita', meteo,
 // batteria, stato WiFi) e, sotto, calendario e citazione del giorno.
 
 #include "ui.h"
@@ -10,10 +10,6 @@
 #include "sensor.h"
 #include "timekeeping.h"
 #include "weather.h"
-
-static const char* DAYS[] = {"Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"};
-static const char* MONTHS[] = {"Gen", "Feb", "Mar", "Apr", "Mag", "Giu",
-                               "Lug", "Ago", "Set", "Ott", "Nov", "Dic"};
 
 // Fulmine (icona "in carica") alto `h` px (largo circa la meta'), origine in alto a sinistra.
 static void drawBolt(int x, int y, int h, uint8_t color) {
@@ -96,9 +92,7 @@ static void drawTemperature(float temp, int x, int y) {
 
 static void drawHeader() {
   rtc_time_t t;
-  rtc_date_t d;
   M5.RTC.getTime(&t);
-  M5.RTC.getDate(&d);
 
   char buf[48];
 
@@ -111,13 +105,9 @@ static void drawHeader() {
   drawWeatherIcon(635 + 158 / 2, 64, weatherCode, C_TEXT);
   drawStatusIcons(803 + 142 / 2);
 
-  // ora e data
+  // ora, centrata nel pannello (il datum MC centra il corpo del testo, non le sole cifre)
   snprintf(buf, sizeof(buf), "%02d:%02d", (int)t.hour, (int)t.min);
-  drawText(buf, 35, 12, TL_DATUM, FS_TIME, C_TEXT, C_PANEL);
-
-  snprintf(buf, sizeof(buf), "%s %d %s %d", DAYS[d.week % 7], (int)d.day,
-           MONTHS[(d.mon + 11) % 12], (int)d.year);
-  drawText(buf, 35, 84, TL_DATUM, FS_DATE, C_TEXT_SOFT, C_PANEL);
+  drawText(buf, 15 + 260 / 2, 8 + 112 / 2, MC_DATUM, FS_TIME, C_TEXT, C_PANEL);
 
   // temperatura e umidita' correnti
   drawTemperature(curTemp, 305, 16);
