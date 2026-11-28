@@ -7,6 +7,7 @@
 #include <DNSServer.h>
 #include <Preferences.h>
 #include <time.h>
+#include <driver/rtc_io.h>
 #include "config.h"
 
 static const int W = 960;
@@ -19,7 +20,7 @@ Preferences prefs;
 
 float curTemp = 0;
 float curHum = 0;
-int lastMinute = -1;
+int lastMinute RTC_DATA_ATTR = -1;
 
 // Un campione ogni SAMPLE_INTERVAL_MIN minuti (deve dividere 60).
 static_assert(60 % SAMPLE_INTERVAL_MIN == 0, "SAMPLE_INTERVAL_MIN deve dividere 60");
@@ -32,9 +33,11 @@ struct History {
   int16_t temp[SLOTS], tempPrev[SLOTS];
   int16_t hum[SLOTS], humPrev[SLOTS];
 };
-History hist = {};
-int lastSlot = -1;
-int samplesSinceSave = 0;
+// Lo stato che deve sopravvivere al deep sleep sta in memoria RTC (RTC_DATA_ATTR);
+// senza deep sleep e' semplice RAM.
+RTC_DATA_ATTR History hist = {};
+RTC_DATA_ATTR int lastSlot = -1;
+RTC_DATA_ATTR int samplesSinceSave = 0;
 
 static const char* DAYS[] = {"Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"};
 static const char* MONTHS[] = {"Gen", "Feb", "Mar", "Apr", "Mag", "Giu",
@@ -55,12 +58,13 @@ int batteryPct() {
 // L'M5Paper non espone lo stato di carica: lo si deduce dalla tensione. In carica
 // se e' molto alta (alimentazione USB) oppure se sale rispetto a pochi minuti fa;
 // si esce dallo stato se la tensione scende.
-bool charging = false;
+RTC_DATA_ATTR bool charging = false;
+RTC_DATA_ATTR bool lowBattery = false;  // batteria scarica e non in carica: modalita' risparmio
 
 void updateCharging() {
   static const int N = 5;
-  static int hist[N];
-  static int count = 0;
+  static RTC_DATA_ATTR int hist[N];
+  static RTC_DATA_ATTR int count = 0;
 
   int mv = (int)M5.getBatteryVoltage();
   if (count == N) {
@@ -73,6 +77,7 @@ void updateCharging() {
     hist[count++] = mv;
   }
   if (mv >= BATTERY_CHARGING_MV) charging = true;
+  lowBattery = !charging && batteryPct() < LOW_BATTERY_PCT;
 }
 
 // =====================================================================
@@ -169,7 +174,7 @@ void setRtcFromCompileTime() {
 String wifiSsid;
 String wifiPass;
 bool wifiLinked = false;  // collegato alla rete (solo durante la sincronizzazione)
-bool lastSyncOk = true;   // esito dell'ultima sincronizzazione
+RTC_DATA_ATTR bool lastSyncOk = true;  // esito dell'ultima sincronizzazione
 
 void loadWifi() {
   wifiSsid = prefs.getString("ssid", "");
@@ -211,15 +216,17 @@ bool ensureTime() {
 
 // Sincronizzazione periodica: ogni CLOCK_SYNC_HOURS ore, oppure dopo un'ora
 // se l'ultimo tentativo e' fallito.
-uint32_t nextSyncMs = 0;
+// Minuti mancanti alla prossima sincronizzazione (contati con l'RTC, cosi' vale
+// anche attraverso il deep sleep, dove millis() ripartirebbe da zero).
+RTC_DATA_ATTR int32_t minutesToSync = 0;
 
 void scheduleSync(bool ok) {
   lastSyncOk = ok;
-  nextSyncMs = millis() + (ok ? CLOCK_SYNC_HOURS * 3600000UL : 3600000UL);
+  minutesToSync = ok ? CLOCK_SYNC_HOURS * 60 : 60;
 }
 
 bool syncDue() {
-  return wifiSsid.length() > 0 && (int32_t)(millis() - nextSyncMs) >= 0;
+  return wifiSsid.length() > 0 && !lowBattery && minutesToSync <= 0;
 }
 
 // =====================================================================
@@ -537,19 +544,25 @@ void drawChart(const char* title, int px, int py, int pw, int ph,
 }
 
 void render(bool full) {
-  static int count = 0;
+  static RTC_DATA_ATTR int count = 0;
   canvas.fillCanvas(0);
   drawHeader();
-  drawPanel(15, 132, 450, 370);
-  drawPanel(495, 132, 450, 370);
-  drawChart("Temperatura", 90, 190, 365, 270, hist.temp, hist.tempPrev, 1.0f,
+  drawPanel(15, 132, 460, 370);
+  drawPanel(485, 132, 460, 370);
+  drawChart("Temperatura", 90, 190, 375, 270, hist.temp, hist.tempPrev, 1.0f,
             4.0f, -50.0f, 100.0f, 1);
-  drawChart("Umidit\u00E0", 570, 190, 365, 270, hist.hum, hist.humPrev, 5.0f, 10.0f,
+  drawChart("Umidit\u00E0", 560, 190, 375, 270, hist.hum, hist.humPrev, 5.0f, 10.0f,
             0.0f, 100.0f, 0);
 
   // Ogni tanto un refresh completo per eliminare l'effetto "fantasma" dell'e-ink
   bool gc = full || (++count % 15 == 0);
+#if EPD_STANDBY
+  M5.EPD.Active();
+#endif
   canvas.pushCanvas(0, 0, gc ? UPDATE_MODE_GC16 : UPDATE_MODE_GL16);
+#if EPD_STANDBY
+  M5.EPD.StandBy();  // attende la fine dell'aggiornamento, poi riduce i consumi
+#endif
 }
 
 // =====================================================================
@@ -735,8 +748,125 @@ void openWifiSetup() {
 //  Setup / loop
 // =====================================================================
 
+// Elaborazione di un cambio di minuto: storico, sensore, stato batteria, schermo.
+// `elapsed` puo' essere > 1 se si e' dormito piu' a lungo (modalita' batteria scarica).
+void minuteTick(const rtc_time_t& t) {
+  int elapsed = (t.min - lastMinute + 60) % 60;
+  lastMinute = t.min;
+  if (minutesToSync > -1000) minutesToSync -= elapsed;
+  checkDayRollover();
+  readSensor();
+  updateCharging();
+  if (currentSlot() != lastSlot) recordSample();
+  int every = lowBattery ? LOW_BATTERY_REFRESH_MIN : 1;
+  if (t.min % every == 0) render();
+}
+
+#if DEEP_SLEEP
+// Durante il deep sleep l'alimentazione principale (GPIO 2) e quella del controller
+// e-ink (GPIO 23) vanno mantenute con il "hold", altrimenti la scheda si spegne.
+static const gpio_num_t HELD_PINS[] = {(gpio_num_t)M5EPD_MAIN_PWR_PIN,
+                                       (gpio_num_t)M5EPD_EXT_PWR_EN_PIN,
+                                       (gpio_num_t)M5EPD_EPD_PWR_EN_PIN};
+
+// Inizializzazione leggera dopo il deep sleep: come M5.begin() ma senza lo
+// spegnimento/riaccensione dell'e-ink, cosi' l'immagine e il controller restano com'erano.
+void wakeInit() {
+  for (gpio_num_t p : HELD_PINS) {  // livello alto prima di rilasciare l'hold: niente glitch
+    gpio_set_level(p, 1);
+    gpio_set_direction(p, GPIO_MODE_OUTPUT);
+  }
+  gpio_deep_sleep_hold_dis();
+  for (gpio_num_t p : HELD_PINS) gpio_hold_dis(p);
+  rtc_gpio_deinit((gpio_num_t)M5EPD_KEY_PUSH_PIN);
+  pinMode(M5EPD_KEY_LEFT_PIN, INPUT);
+  pinMode(M5EPD_KEY_PUSH_PIN, INPUT);
+  pinMode(M5EPD_KEY_RIGHT_PIN, INPUT);
+
+  M5.EPD.begin(M5EPD_SCK_PIN, M5EPD_MOSI_PIN, M5EPD_MISO_PIN, M5EPD_CS_PIN,
+               M5EPD_BUSY_PIN);
+  M5.EPD.SetRotation(0);
+  Wire.begin(21, 22, (uint32_t)400000U);
+  M5.BatteryADCBegin();
+}
+
+// Dorme fino al prossimo aggiornamento dello schermo (inizio del prossimo minuto, o del
+// prossimo multiplo di LOW_BATTERY_REFRESH_MIN con batteria scarica). Si sveglia anche
+// con il tasto centrale. Non ritorna: al risveglio riparte setup().
+void deepSleepUntilNextRefresh() {
+  rtc_time_t t;
+  M5.RTC.getTime(&t);
+  int every = lowBattery ? LOW_BATTERY_REFRESH_MIN : 1;
+  int mins = every - (t.min % every);
+  uint64_t ms = ((uint64_t)mins * 60 - t.sec) * 1000ULL + 100;
+
+  M5.EPD.StandBy();
+  esp_sleep_enable_timer_wakeup(ms * 1000ULL);
+  esp_sleep_enable_ext0_wakeup((gpio_num_t)M5EPD_KEY_PUSH_PIN, 0);
+  for (gpio_num_t p : HELD_PINS) gpio_hold_en(p);
+  gpio_deep_sleep_hold_en();
+  esp_deep_sleep_start();
+}
+#endif
+
+// Tra un minuto e l'altro non c'e' nulla da fare: si dorme fino all'inizio del
+// minuto successivo. Il tasto centrale (GPIO 38, attivo basso) sveglia subito;
+// finche' e' premuto non si dorme, cosi' la pressione lunga viene rilevata.
+void idleWait() {
+#if DEEP_SLEEP
+  if (digitalRead(M5EPD_KEY_PUSH_PIN) == LOW) {
+    delay(30);
+    return;
+  }
+  deepSleepUntilNextRefresh();
+#elif LIGHT_SLEEP
+  if (digitalRead(M5EPD_KEY_PUSH_PIN) == LOW) {
+    delay(30);
+    return;
+  }
+  rtc_time_t t;
+  M5.RTC.getTime(&t);
+  uint32_t ms = (60 - t.sec) * 1000UL + 100;
+  esp_sleep_enable_timer_wakeup((uint64_t)ms * 1000ULL);
+  gpio_wakeup_enable((gpio_num_t)M5EPD_KEY_PUSH_PIN, GPIO_INTR_LOW_LEVEL);
+  esp_sleep_enable_gpio_wakeup();
+  esp_light_sleep_start();
+#else
+  delay(30);
+#endif
+}
+
 void setup() {
-  M5.begin();
+  setCpuFrequencyMhz(CPU_FREQ_MHZ);
+
+#if DEEP_SLEEP
+  if (esp_reset_reason() == ESP_RST_DEEPSLEEP) {
+    wakeInit();
+    M5.RTC.begin();
+    M5.SHT30.Begin();
+    canvas.createCanvas(W, H);
+    initFonts();
+    prefs.begin("paperdesk", false);
+    loadWifi();
+    readSensor();
+
+    rtc_time_t t;
+    M5.RTC.getTime(&t);
+    // il timer di risveglio e' impreciso: se ci si sveglia un attimo prima del cambio
+    // di minuto, si attende invece di tornare a dormire
+    if (t.min == lastMinute && esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER) {
+      for (int i = 0; i < 50 && t.min == lastMinute; i++) {
+        delay(100);
+        M5.RTC.getTime(&t);
+      }
+    }
+    if (t.min != lastMinute) minuteTick(t);
+    return;
+  }
+#endif
+
+  // tocco, SD e seriale non sono usati: lasciarli spenti risparmia corrente
+  M5.begin(false, false, false, true, true);
   M5.EPD.SetRotation(0);  // 0 = orizzontale 960x540 (90 sarebbe verticale)
   M5.EPD.Clear(true);
   M5.RTC.begin();
@@ -783,14 +913,7 @@ void loop() {
     lastCheck = millis();
     rtc_time_t t;
     M5.RTC.getTime(&t);
-    if (t.min != lastMinute) {
-      lastMinute = t.min;
-      checkDayRollover();
-      readSensor();
-      updateCharging();
-      if (currentSlot() != lastSlot) recordSample();
-      render();
-    }
+    if (t.min != lastMinute) minuteTick(t);
   }
-  delay(30);
+  idleWait();
 }

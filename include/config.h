@@ -19,6 +19,27 @@
 #define BATTERY_CHARGING_MV 4250
 #define BATTERY_RISE_MV 20
 
+// ---------- Risparmio energetico ----------
+// Frequenza della CPU in MHz (minimo 80, richiesto dal WiFi). Default ESP32: 240.
+#define CPU_FREQ_MHZ 80
+
+// 1 = deep sleep tra un minuto e l'altro: l'ESP32 si spegne quasi del tutto e si
+// risveglia da solo al minuto successivo o con il tasto centrale. Lo stato e'
+// conservato in memoria RTC. Ha la precedenza su LIGHT_SLEEP.
+#define DEEP_SLEEP 1
+
+// 1 = tra un minuto e l'altro l'ESP32 dorme (light sleep) e si sveglia da solo
+// al minuto successivo o alla pressione del tasto centrale.
+#define LIGHT_SLEEP 1
+
+// 1 = il controller e-ink (IT8951) resta in standby tra un aggiornamento e l'altro.
+#define EPD_STANDBY 1
+
+// Sotto questa percentuale (e non in carica) si riduce il consumo: lo schermo si
+// aggiorna ogni LOW_BATTERY_REFRESH_MIN minuti e si salta la sincronizzazione NTP.
+#define LOW_BATTERY_PCT 15
+#define LOW_BATTERY_REFRESH_MIN 5
+
 // ---------- Grafici ----------
 // Un campione ogni SAMPLE_INTERVAL_MIN minuti (deve dividere 60).
 // I grafici a barre mostrano la media oraria di oggi e di ieri.

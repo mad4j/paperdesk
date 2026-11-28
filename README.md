@@ -30,10 +30,11 @@ Installa il pacchetto schede **M5Stack** e la libreria **M5EPD**, scegli la sche
 - `TZ_INFO`: fuso orario (default Italia con ora legale).
 - `TEMP_OFFSET`: correzione della temperatura (il sensore interno legge un po' alto).
 - `SAMPLE_INTERVAL_MIN`: intervallo tra i campioni dei grafici (deve dividere 60).
+- Risparmio energetico: `CPU_FREQ_MHZ` (frequenza CPU, default 80), `DEEP_SLEEP` (tra un minuto e l'altro l'ESP32 si spegne quasi del tutto e si risveglia da solo, o con il tasto centrale; per la configurazione WiFi tieni premuto il tasto centrale ~3 s dopo il risveglio), `LIGHT_SLEEP` (alternativa meno spinta, usata se `DEEP_SLEEP` è 0), `EPD_STANDBY` (controller e-ink in standby tra gli aggiornamenti). Sotto `LOW_BATTERY_PCT` e non in carica lo schermo si aggiorna ogni `LOW_BATTERY_REFRESH_MIN` minuti e la sincronizzazione NTP viene saltata. Se qualcosa non va, metti a `0` `DEEP_SLEEP`, `LIGHT_SLEEP` o `EPD_STANDBY`. Tocco, SD e seriale sono tenuti spenti.
 
 ## Note
 - Il testo usa il font TrueType **Lato Bold** ([fonts/Lato-Bold.ttf](fonts/Lato-Bold.ttf), licenza SIL OFL in [fonts/OFL.txt](fonts/OFL.txt)), incorporato nel firmware tramite `board_build.embed_files`. È antialiasato: i bordi dei caratteri sfumano sui 16 livelli di grigio dell'e-ink, e gli accenti e il simbolo ° sono supportati. Se il font non si carica, l'app ripiega sul font a bitmap.
 - L'e-ink si aggiorna in modo parziale per essere veloce; ogni 15 aggiornamenti viene fatto un refresh completo per togliere le "ombre".
 
 ## Idee per estenderlo
-Sleep profondo con risveglio da RTC per far durare la batteria settimane, meteo via API.
+Meteo via API.
