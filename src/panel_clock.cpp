@@ -59,10 +59,10 @@ static void drawStatusPanel(int px, int pw) {
 
 // Batteria: icona compatta con il livello di carica (e il fulmine al centro quando
 // e' in carica) e, sotto, la percentuale in tono discreto. Centrata nella sezione di
-// sinistra del pannello, larga 90 px a partire da `px`.
+// sinistra del pannello, larga 72 px a partire da `px`.
 static void drawBattery(int px) {
   const int bw = 52, bh = 28;
-  const int bx = px + 45 - (bw + 5) / 2, by = 34;
+  const int bx = px + 36 - (bw + 5) / 2, by = 34;
   int pct = batteryPct();
 
   canvas.drawRoundRect(bx, by, bw, bh, 6, C_TEXT);
@@ -90,13 +90,13 @@ static void drawHeader() {
 
   drawPanel(15, 8, 260, 112);
   drawPanel(285, 8, 215, 112);
-  drawPanel(510, 8, 170, 112);
-  drawPanel(690, 8, 75, 112);   // previsione meteo di oggi
-  drawPanel(775, 8, 170, 112);  // batteria e stato
-  canvas.drawFastVLine(865, 24, 80, C_GRID);  // separa la batteria dalle icone di stato
+  drawPanel(510, 8, 140, 112);  // umidita' (mai oltre il 99%: due cifre)
+  drawPanel(660, 8, 133, 112);  // previsione meteo di oggi
+  drawPanel(803, 8, 142, 112);  // batteria e stato
+  canvas.drawFastVLine(875, 24, 80, C_GRID);  // separa la batteria dalle icone di stato
 
-  drawWeatherIcon(727, 64, weatherCode, C_TEXT);
-  drawStatusPanel(865, 80);
+  drawWeatherIcon(660 + 133 / 2, 64, weatherCode, C_TEXT);
+  drawStatusPanel(875, 70);
 
   // ora e data
   snprintf(buf, sizeof(buf), "%02d:%02d", (int)t.hour, (int)t.min);
@@ -109,13 +109,13 @@ static void drawHeader() {
   // temperatura e umidita' correnti
   snprintf(buf, sizeof(buf), "%.1f", curTemp);
   drawValue(buf, "\u00B0C", 305, 16);
-  snprintf(buf, sizeof(buf), "%.0f", curHum);
+  snprintf(buf, sizeof(buf), "%.0f", min(curHum, 99.0f));
   drawValue(buf, "%", 530, 16);
 
   drawText("Temperatura", 305, 82, TL_DATUM, FS_LABEL, C_TEXT_SOFT, C_PANEL);
   drawText("Umidit\u00E0", 530, 82, TL_DATUM, FS_LABEL, C_TEXT_SOFT, C_PANEL);
 
-  drawBattery(775);
+  drawBattery(803);
 }
 
 static void drawBar(int x, int baseY, int w, int h, uint8_t color) {

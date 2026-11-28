@@ -10,7 +10,7 @@ Si passa da un pannello all'altro con la **ghiera laterale**: G37 (su) = precede
 - **Temperatura e umidità correnti** (sensore SHT30)
 - **Grafici a barre** di temperatura e umidità: asse X = ore del giorno (0-24), per ogni ora la media di **ieri** (grigio chiaro) e di **oggi** (grigio scuro, l'ora corrente è la più scura), affiancate così non si sovrappongono. L'asse Y si adatta ai dati
 - Grafica in toni di grigio, con riquadri dai bordi arrotondati
-- **Previsione meteo di oggi**: icona (sereno, parzialmente nuvoloso, coperto, nebbia, pioggia, neve, temporale) nella barra in alto, tra umidità e batteria. Dati da [Open-Meteo](https://open-meteo.com/) (gratuito, senza chiave), aggiornati ogni `WEATHER_REFRESH_HOURS` ore e dopo mezzanotte; l'ultima previsione resta salvata in memoria
+- **Previsione meteo di oggi**: icona (sereno, parzialmente nuvoloso, coperto, nebbia, pioggia, neve, temporale) nella barra in alto, tra umidità e batteria. Dati da [Open-Meteo](https://open-meteo.com/) (gratuito, senza chiave). La posizione si ricava dall'indirizzo IP (ipwho.is) all'avvio e quando cambiano le impostazioni di rete. La previsione si aggiorna ogni `WEATHER_REFRESH_HOURS` ore e dopo mezzanotte; l'ultima resta salvata in memoria
 - **Batteria**: icona compatta con il livello di carica e la percentuale, con un fulmine quando è in carica
 - **Stato** in alto a destra: icona Wi-Fi (scura mentre il dispositivo è collegato, chiara e barrata se il WiFi non è configurato o l'ultima sincronizzazione è fallita) e, sotto, l'icona di un orologio, visibile solo mentre l'ora si sincronizza
 
@@ -49,7 +49,7 @@ Installa il pacchetto schede **M5Stack** e la libreria **M5EPD**, scegli la sche
 - `TEMP_OFFSET`: correzione della temperatura (il sensore interno legge un po' alto).
 - `SAMPLE_INTERVAL_MIN`: intervallo tra i campioni dei grafici (deve dividere 60).
 - Risparmio energetico: `CPU_FREQ_MHZ` (frequenza CPU, default 80), `DEEP_SLEEP` (tra un minuto e l'altro l'ESP32 si spegne quasi del tutto e si risveglia da solo o con la ghiera laterale; il tasto centrale non può svegliarlo, quindi per la configurazione WiFi sveglia con la ghiera e tieni premuto il tasto centrale ~3 s), `LIGHT_SLEEP` (alternativa meno spinta, usata se `DEEP_SLEEP` è 0), `EPD_STANDBY` (controller e-ink in standby tra gli aggiornamenti). Sotto `LOW_BATTERY_PCT` e non in carica l'orologio si aggiorna ogni `LOW_BATTERY_REFRESH_MIN` minuti e si saltano sincronizzazione NTP e download della citazione. Se qualcosa non va, metti a `0` `DEEP_SLEEP`, `LIGHT_SLEEP` o `EPD_STANDBY`. Touch, SD e seriale sono tenuti spenti.
-- `WEATHER_LAT` / `WEATHER_LON`: coordinate per la previsione meteo (default Roma); `WEATHER_REFRESH_HOURS`: ogni quante ore aggiornarla.
+- `WEATHER_LAT` / `WEATHER_LON`: coordinate di riserva per il meteo (default Roma), usate finché la geolocalizzazione da IP non riesce; `WEATHER_REFRESH_HOURS`: ogni quante ore aggiornare la previsione.
 - `BULLETS_HIDE_MS`: dopo quanti millisecondi scompaiono i puntini dei pannelli. `FORTUNE_URL`: database delle citazioni.
 
 ## Note

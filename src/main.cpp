@@ -43,7 +43,7 @@ static void openWifiSetup() {
   bool changed = runWifiSetup();
   if (changed && wifiSsid.length() > 0) {
     minutesToFortune = 0;
-    minutesToWeather = 0;
+    weatherLocationChanged();
     syncClock(true);
   } else {
     render(true);
@@ -179,7 +179,7 @@ void setup() {
   syncing = false;
   scheduleSync(synced);
   minutesToFortune = 0;
-  minutesToWeather = 0;
+  weatherLocationChanged();  // all'avvio la posizione si ricava di nuovo dall'IP
   checkDayRollover();
 
   rtc_time_t t;

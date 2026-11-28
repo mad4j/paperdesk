@@ -11,6 +11,10 @@ void weatherInit();
 
 bool weatherDue();
 
+// La posizione va ricavata di nuovo (avvio o cambio delle impostazioni di rete):
+// la prossima previsione parte subito e rifa' la geolocalizzazione dall'IP.
+void weatherLocationChanged();
+
 // Scarica la previsione di oggi. In caso di errore riprova dopo un'ora.
 // Collega e scollega il WiFi da sola.
 bool weatherRefresh();

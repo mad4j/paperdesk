@@ -54,9 +54,10 @@
 #define FORTUNE_URL "https://mad4j.github.io/fortune-js/quotes.json"
 
 // ---------- Meteo ----------
-// Previsioni di oggi da Open-Meteo (gratuito, senza chiave). Imposta le coordinate
-// della tua citta' (default: Roma). Si aggiorna ogni WEATHER_REFRESH_HOURS ore e
-// comunque a mezzanotte.
+// La posizione per la previsione si ricava dall'indirizzo IP (ipwho.is) all'avvio e
+// quando cambiano le impostazioni di rete. Queste coordinate (default: Roma) valgono
+// finche' la geolocalizzazione non riesce. La previsione si aggiorna ogni
+// WEATHER_REFRESH_HOURS ore e comunque a mezzanotte.
 #define WEATHER_LAT 41.9028
 #define WEATHER_LON 12.4964
 #define WEATHER_REFRESH_HOURS 6

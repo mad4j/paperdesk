@@ -11,8 +11,21 @@
 RTC_DATA_ATTR int weatherCode = -1;
 RTC_DATA_ATTR int32_t minutesToWeather = 0;
 
+// Posizione usata per la previsione: ricavata dall'indirizzo IP e salvata in NVS.
+// Finche' non e' disponibile si usano le coordinate di config.h.
+static RTC_DATA_ATTR float geoLat = WEATHER_LAT;
+static RTC_DATA_ATTR float geoLon = WEATHER_LON;
+static RTC_DATA_ATTR bool geoPending = false;
+
 void weatherInit() {
   weatherCode = prefs.getInt("wcode", -1);
+  geoLat = prefs.getFloat("glat", WEATHER_LAT);
+  geoLon = prefs.getFloat("glon", WEATHER_LON);
+}
+
+void weatherLocationChanged() {
+  geoPending = true;
+  minutesToWeather = 0;
 }
 
 bool weatherDue() {
@@ -31,17 +44,55 @@ static bool parseCode(const String& body, int& code) {
   return true;
 }
 
+// Legge il numero che segue `key` (es. "\"latitude\":"), tollerando spazi.
+static bool parseNumber(const String& body, const char* key, float& out) {
+  int k = body.indexOf(key);
+  if (k < 0) return false;
+  const char* p = body.c_str() + k + strlen(key);
+  while (*p == ' ' || *p == '\n' || *p == '\r' || *p == '\t') p++;
+  if (*p != '-' && (*p < '0' || *p > '9')) return false;
+  out = atof(p);
+  return true;
+}
+
+// Geolocalizzazione dall'indirizzo IP pubblico (ipwho.is, gratuito e senza chiave).
+static bool locateByIp(WiFiClientSecure& client) {
+  HTTPClient http;
+  http.setTimeout(10000);
+  bool ok = false;
+  if (http.begin(client, "https://ipwho.is/?fields=success,latitude,longitude")) {
+    if (http.GET() == HTTP_CODE_OK) {
+      String body = http.getString();
+      float lat, lon;
+      if (body.indexOf("\"success\": true") >= 0 || body.indexOf("\"success\":true") >= 0) {
+        if (parseNumber(body, "\"latitude\":", lat) && parseNumber(body, "\"longitude\":", lon)) {
+          geoLat = lat;
+          geoLon = lon;
+          prefs.putFloat("glat", lat);
+          prefs.putFloat("glon", lon);
+          ok = true;
+        }
+      }
+    }
+    http.end();
+  }
+  return ok;
+}
+
 bool weatherRefresh() {
   bool ok = false;
   if (wifiConnect()) {
+    // Dati pubblici e non sensibili: niente verifica del certificato (come per Fortune).
+    WiFiClientSecure client;
+    client.setInsecure();
+
+    if (geoPending && locateByIp(client)) geoPending = false;
+
     char url[200];
     snprintf(url, sizeof(url),
              "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
              "&daily=weather_code&timezone=auto&forecast_days=1",
-             (double)WEATHER_LAT, (double)WEATHER_LON);
-    // Dati pubblici e non sensibili: niente verifica del certificato (come per Fortune).
-    WiFiClientSecure client;
-    client.setInsecure();
+             (double)geoLat, (double)geoLon);
     HTTPClient http;
     http.setTimeout(15000);
     if (http.begin(client, url)) {
