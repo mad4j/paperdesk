@@ -42,17 +42,44 @@
 #define LOW_BATTERY_PCT 15
 #define LOW_BATTERY_REFRESH_MIN 5
 
+// Modalita' notte: dalle NIGHT_START_HOUR alle NIGHT_END_HOUR lo schermo si aggiorna solo
+// ogni NIGHT_REFRESH_MIN minuti (0 = disattivata). Conviene un divisore di 60 che
+// divida anche gli orari di inizio e fine, cosi' si cambia modalita' a un aggiornamento.
+#define NIGHT_START_HOUR 23
+#define NIGHT_END_HOUR 6
+#define NIGHT_REFRESH_MIN 15
+
+// Ogni quanti aggiornamenti della sola barra in alto fare un refresh completo (GC16)
+// per togliere le "ombre". Un valore alto consuma meno.
+#define FULL_REFRESH_EVERY 30
+
+// Durante le connessioni la CPU sale a questa frequenza (MHz): l'handshake TLS finisce
+// prima e la radio resta accesa meno a lungo. Poi torna a CPU_FREQ_MHZ.
+#define NET_CPU_FREQ_MHZ 160
+
+// Potenza di trasmissione del WiFi. Se la connessione con questa potenza non riesce si
+// riprova subito alla massima. Valori: WIFI_POWER_19_5dBm ... WIFI_POWER_2dBm.
+#define WIFI_TX_POWER WIFI_POWER_13dBm
+
+// 1 = durante la sincronizzazione dell'ora si aggiorna lo schermo per mostrare le icone di
+// stato (ogni aggiornamento costa corrente). 0 = si aggiorna una sola volta alla fine.
+#define SHOW_SYNC_PROGRESS 0
+
 // ---------- Fortune ----------
 // Citazione del giorno. L'indirizzo e' il database delle citazioni del sito
 // https://mad4j.github.io/fortune-js/; la scelta del giorno usa lo stesso algoritmo
 // del sito, quindi si vede la stessa citazione.
 #define FORTUNE_URL "https://mad4j.github.io/fortune-js/quotes.json"
 
+// Il database si tiene in memoria flash: la citazione del giorno si sceglie senza rete e
+// ogni FORTUNE_REVALIDATE_DAYS giorni si controlla (con ETag) se il sito e' cambiato.
+#define FORTUNE_REVALIDATE_DAYS 7
+
 // ---------- Meteo ----------
 // La posizione per la previsione si ricava dall'indirizzo IP (ipwho.is) all'avvio e
 // quando cambiano le impostazioni di rete. Queste coordinate (default: Roma) valgono
-// finche' la geolocalizzazione non riesce. La previsione si aggiorna ogni
-// WEATHER_REFRESH_HOURS ore e comunque a mezzanotte.
+// finche' la geolocalizzazione non riesce. La previsione e' quella del giorno: si
+// aggiorna ogni WEATHER_REFRESH_HOURS ore e comunque a mezzanotte.
 #define WEATHER_LAT 41.9028
 #define WEATHER_LON 12.4964
-#define WEATHER_REFRESH_HOURS 6
+#define WEATHER_REFRESH_HOURS 12

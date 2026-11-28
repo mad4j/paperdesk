@@ -19,9 +19,15 @@ void fortuneInit();
 // Carica la citazione salvata; false se non ce n'e'.
 bool fortuneLoad(Quote& q);
 
-// true se la citazione salvata non e' di oggi e si puo' provare a scaricarla.
+// true se la citazione di oggi non e' ancora stata scelta e si puo' farlo (con la copia
+// locale del database, o scaricandola).
 bool fortuneDue();
 
-// Scarica il database e salva la citazione di oggi. In caso di errore rimanda il
-// prossimo tentativo di un'ora. Collega e scollega il WiFi da sola.
+// true se per scegliere la citazione serve la rete: manca la copia locale del database o
+// va rivalidata. Si puo' chiamare solo con il WiFi configurato.
+bool fortuneNeedsNetwork();
+
+// Sceglie e salva la citazione di oggi dalla copia locale del database, aggiornandola
+// prima dal sito se serve. In caso di errore rimanda il prossimo tentativo di un'ora.
+// Se serve la rete collega e scollega il WiFi da sola (o usa la WifiSession in corso).
 bool fortuneRefresh();

@@ -90,7 +90,7 @@ static void drawTemperature(float temp, int x, int y) {
   drawText("\u00B0C", x + w + wf + 6, y + topShift, TL_DATUM, FS_UNIT, C_TEXT, C_PANEL);
 }
 
-static void drawHeader() {
+void drawHeader() {
   rtc_time_t t;
   M5.RTC.getTime(&t);
 
@@ -122,6 +122,6 @@ static void drawHeader() {
 
 void drawClockPanel() {
   drawHeader();
-  drawCalendar(15, 132, 460, 370);
-  drawFortuneCard(485, 132, 460, 370);
+  drawCalendar(15, 132, 460, 393);
+  drawFortuneCard(485, 132, 460, 393);
 }

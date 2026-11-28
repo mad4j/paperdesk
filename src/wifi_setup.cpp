@@ -101,6 +101,7 @@ static void drawSetupScreen(const char* apPass) {
 }
 
 bool runWifiSetup(uint32_t timeoutMs) {
+  ensureAllFonts();
   // l'elenco delle reti va letto prima di attivare il punto di accesso
   WiFi.mode(WIFI_STA);
   WiFi.disconnect();

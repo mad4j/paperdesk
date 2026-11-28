@@ -56,7 +56,9 @@ bool syncTimeNtp() {
   bool ok = false;
   if (wifiConnect()) {
     wifiLinked = true;
-    render();  // mostra l'icona Wi-Fi attiva
+#if SHOW_SYNC_PROGRESS
+    renderHeader();  // mostra l'icona Wi-Fi attiva
+#endif
     configTzTime(TZ_INFO, "pool.ntp.org", "time.google.com");
     struct tm ti;
     if (getLocalTime(&ti, 10000)) {

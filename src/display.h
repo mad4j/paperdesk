@@ -30,7 +30,11 @@ constexpr uint16_t FS_QUOTE_L = 40;  // citazioni, dalla piu' grande alla piu' p
 constexpr uint16_t FS_QUOTE_M = 32;
 constexpr uint16_t FS_QUOTE_S = 26;
 
-void initFonts();
+// `all` false: solo i corpi della barra in alto (vedi ensureAllFonts).
+void initFonts(bool all = true);
+
+// Crea i corpi mancanti, prima di disegnare qualcosa di diverso dalla barra in alto.
+void ensureAllFonts();
 
 // Disegna testo sfumato da `fg` a `bg` (livelli di grigio 0-15): `bg` deve
 // essere il colore della superficie sottostante.
@@ -46,3 +50,6 @@ void drawValue(const char* num, const char* unit, int x, int y);
 // Invia il canvas allo schermo. Ogni tanto (o con `full`) fa un refresh completo
 // per eliminare l'effetto "fantasma" dell'e-ink.
 void pushScreen(bool full);
+
+// Come pushScreen(), ma solo per le prime `h` righe dello schermo.
+void pushTopStrip(int h, bool full);

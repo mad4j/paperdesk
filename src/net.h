@@ -10,7 +10,26 @@ extern bool wifiLinked;  // collegato alla rete (solo durante sincronizzazione e
 void loadWifi();
 
 // Collega il WiFi alla rete salvata; false se non ci riesce entro `timeoutMs`.
+// Se e' gia' collegato (o dentro una WifiSession) non fa nulla.
 bool wifiConnect(uint32_t timeoutMs = 15000);
 
-// Scollega e spegne la radio.
+// Scollega e spegne la radio. Dentro una WifiSession non fa nulla: la radio resta accesa
+// fino alla fine della sessione.
 void wifiOff();
+
+// Un'unica connessione per piu' operazioni di rete (ora, citazione, meteo): il costruttore
+// collega il WiFi (se `enable`), il distruttore lo spegne. Se la connessione non riesce,
+// le wifiConnect() successive falliscono subito invece di riprovare ogni volta.
+// Alza la frequenza della CPU per la durata della sessione.
+class WifiSession {
+ public:
+  explicit WifiSession(bool enable = true);
+  ~WifiSession();
+  WifiSession(const WifiSession&) = delete;
+  WifiSession& operator=(const WifiSession&) = delete;
+  bool ok() const { return connected; }
+
+ private:
+  bool active;
+  bool connected = false;
+};

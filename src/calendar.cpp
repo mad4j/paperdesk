@@ -1,4 +1,5 @@
-// Calendario: titolo con la data completa, poi il mese corrente (settimane da lunedi') piu' la settimana precedente e
+// Calendario: titolo con la data completa e, sotto, la festivita' o il santo del
+// giorno; poi il mese corrente (settimane da lunedi') piu' la settimana precedente e
 // la successiva in tono attenuato. Il giorno di oggi e' cerchiato e le festivita'
 // italiane hanno uno sfondo grigio (il cerchio si sovrappone allo sfondo).
 
@@ -53,16 +54,122 @@ static int32_t easterDays(int y) {
   return daysFromCivil(y, month, day);
 }
 
-// Festivita' nazionali italiane, Pasqua e Lunedi' dell'Angelo comprese.
-static bool isHoliday(int32_t days, int y, int m, int d) {
-  static const uint8_t FIXED[][2] = {{1, 1}, {6, 1},  {25, 4}, {1, 5},  {2, 6},
-                                     {15, 8}, {1, 11}, {8, 12}, {25, 12}, {26, 12}};
+// Festivita' nazionali italiane, Pasqua e Lunedi' dell'Angelo comprese: il nome, o
+// nullptr se il giorno non e' festivo.
+static const char* holidayName(int32_t days, int y, int m, int d) {
+  static const struct { uint8_t d, m; const char* name; } FIXED[] = {
+      {1, 1, "Capodanno"},          {6, 1, "Epifania"},
+      {25, 4, "Festa della Liberazione"}, {1, 5, "Festa del Lavoro"},
+      {2, 6, "Festa della Repubblica"},   {15, 8, "Ferragosto"},
+      {1, 11, "Ognissanti"},        {8, 12, "Immacolata Concezione"},
+      {25, 12, "Natale"},           {26, 12, "Santo Stefano"}};
   for (const auto& f : FIXED) {
-    if (d == f[0] && m == f[1]) return true;
+    if (d == f.d && m == f.m) return f.name;
   }
   int32_t easter = easterDays(y);
-  return days == easter || days == easter + 1;
+  if (days == easter) return "Pasqua";
+  if (days == easter + 1) return "Luned\u00EC dell'Angelo";
+  return nullptr;
 }
+
+// Santo del giorno (calendario liturgico italiano), indicizzato per [mese - 1][giorno - 1].
+static const char* const SAINTS[12][31] = {
+    {"Maria Madre di Dio", "Santi Basilio e Gregorio", "Santissimo Nome di Ges\u00F9",
+     "Sant'Angela da Foligno", "Sant'Edoardo", "Epifania", "San Raimondo", "San Severino",
+     "San Giuliano", "Sant'Aldo", "Sant'Igino", "San Modesto", "Sant'Ilario", "San Felice",
+     "San Mauro", "San Marcello", "Sant'Antonio abate", "Santa Prisca", "San Mario",
+     "San Sebastiano", "Sant'Agnese", "San Vincenzo", "Sant'Emerenziana",
+     "San Francesco di Sales", "Conversione di San Paolo", "Santi Timoteo e Tito",
+     "Sant'Angela Merici", "San Tommaso d'Aquino", "San Costanzo", "Santa Martina",
+     "San Giovanni Bosco"},
+    {"Santa Verdiana", "Presentazione del Signore", "San Biagio", "San Gilberto",
+     "Sant'Agata", "San Paolo Miki", "San Teodoro", "San Girolamo Emiliani",
+     "Santa Apollonia", "Santa Scolastica", "Beata Vergine di Lourdes", "Sant'Eulalia",
+     "Santa Fosca", "Santi Cirillo e Metodio", "San Faustino", "Santa Giuliana",
+     "Sette Santi Fondatori", "San Simeone", "San Mansueto", "Sant'Eleuterio",
+     "San Pier Damiani", "Cattedra di San Pietro", "San Policarpo", "San Mattia",
+     "San Cesario", "San Faustiniano", "San Gabriele dell'Addolorata", "San Romano",
+     "Sant'Osvaldo"},
+    {"Sant'Albino", "San Basileo", "Santa Cunegonda", "San Casimiro",     "Sant'Adriano", "Santa Coletta", "Sante Perpetua e Felicit\u00E0", "San Giovanni di Dio",
+     "Santa Francesca Romana", "San Simplicio", "San Costantino", "San Luigi Orione",
+     "Sant'Eufrasia", "Santa Matilde", "Santa Luisa de Marillac", "Sant'Eriberto",
+     "San Patrizio", "San Cirillo di Gerusalemme", "San Giuseppe", "Santa Claudia",
+     "San Benedetto", "Santa Lea", "San Turibio", "San Romolo", "Annunciazione del Signore",
+     "Sant'Emanuele", "Sant'Augusto", "San Castore", "San Secondo", "Sant'Amedeo",
+     "San Beniamino"},
+    {"Sant'Ugo", "San Francesco da Paola", "San Riccardo", "Sant'Isidoro",
+     "San Vincenzo Ferrer", "San Guglielmo", "San Giovanni Battista de La Salle",
+     "Sant'Alberto", "Santa Maria di Cleofa", "San Terenzio", "San Stanislao", "San Zeno",
+     "San Martino I", "Sant'Abbondio", "Sant'Annibale", "Santa Bernadette", "Sant'Aniceto",
+     "San Galdino", "San Leone IX", "Sant'Adalgisa", "Sant'Anselmo", "San Leonida",
+     "San Giorgio", "San Fedele da Sigmaringen", "San Marco evangelista", "San Marcellino",
+     "Santa Zita", "San Pietro Chanel", "Santa Caterina da Siena", "San Pio V"},
+    {"San Giuseppe lavoratore", "Sant'Atanasio", "Santi Filippo e Giacomo", "San Floriano",
+     "San Gottardo", "San Domenico Savio", "Santa Flavia", "Beata Vergine di Pompei",
+     "San Pacomio", "San Giobbe", "San Fabio", "Santi Nereo e Achilleo",
+     "Beata Vergine di Fatima", "San Mattia", "San Torquato", "San Ubaldo",
+     "San Pasquale Baylon", "San Giovanni I", "San Pietro Celestino",
+     "San Bernardino da Siena", "San Vittorio", "Santa Rita da Cascia", "San Desiderio",
+     "Maria Ausiliatrice", "San Beda", "San Filippo Neri", "Sant'Agostino di Canterbury",
+     "San Germano", "San Massimino", "Santa Giovanna d'Arco", "Visitazione della Beata Vergine"},
+    {"San Giustino", "San Marcellino", "San Carlo Lwanga", "San Quirino", "San Bonifacio",
+     "San Norberto", "San Roberto", "San Medardo", "Sant'Efrem", "San Getulio", "San Barnaba",
+     "San Guido", "Sant'Antonio di Padova", "Sant'Eliseo", "San Vito", "Sant'Aureliano",
+     "San Raniero", "San Gregorio Barbarigo", "San Romualdo", "San Silverio",
+     "San Luigi Gonzaga", "San Paolino da Nola", "San Giuseppe Cafasso",
+     "Nativit\u00E0 di San Giovanni Battista", "San Guglielmo da Vercelli", "San Vigilio",
+     "San Cirillo d'Alessandria", "Sant'Ireneo", "Santi Pietro e Paolo",
+     "Santi Primi Martiri della Chiesa"},
+    {"Sant'Aronne", "Sant'Ottone", "San Tommaso apostolo", "Sant'Elisabetta del Portogallo",
+     "Sant'Antonio Maria Zaccaria", "Santa Maria Goretti", "San Claudio", "Sant'Adriano III",
+     "Santa Veronica Giuliani", "Santa Felicita", "San Benedetto da Norcia", "San Fortunato",
+     "Sant'Enrico", "San Camillo de Lellis", "San Bonaventura", "Beata Vergine del Carmelo",
+     "Sant'Alessio", "San Federico", "San Simmaco", "Sant'Elia", "San Lorenzo da Brindisi",
+     "Santa Maria Maddalena", "Santa Brigida", "Santa Cristina", "San Giacomo apostolo",
+     "Santi Gioacchino e Anna", "San Pantaleone", "San Nazario", "Santa Marta",
+     "San Pietro Crisologo", "Sant'Ignazio di Loyola"},
+    {"Sant'Alfonso Maria de Liguori", "Sant'Eusebio", "Santa Lidia",
+     "San Giovanni Maria Vianney", "Dedicazione di Santa Maria Maggiore",
+     "Trasfigurazione del Signore", "San Gaetano", "San Domenico",
+     "Santa Teresa Benedetta della Croce", "San Lorenzo", "Santa Chiara",
+     "Santa Giovanna Francesca de Chantal", "Sant'Ippolito", "San Massimiliano Kolbe",
+     "Assunzione di Maria", "San Rocco", "San Giacinto", "Sant'Elena", "San Giovanni Eudes",
+     "San Bernardo", "San Pio X", "Beata Vergine Regina", "Santa Rosa da Lima",
+     "San Bartolomeo", "San Ludovico", "Sant'Alessandro", "Santa Monica", "Sant'Agostino",
+     "Martirio di San Giovanni Battista", "San Felice", "San Raimondo Nonnato"},
+    {"Sant'Egidio", "Sant'Elpidio", "San Gregorio Magno", "Santa Rosalia",
+     "Santa Teresa di Calcutta", "San Zaccaria", "Santa Regina", "Nativit\u00E0 di Maria",
+     "San Pietro Claver", "San Nicola da Tolentino", "San Proto", "Santissimo Nome di Maria",
+     "San Giovanni Crisostomo", "Esaltazione della Santa Croce", "Beata Vergine Addolorata",
+     "Santi Cornelio e Cipriano", "San Roberto Bellarmino", "San Giuseppe da Copertino",
+     "San Gennaro", "Santi Andrea Kim e compagni", "San Matteo", "San Maurizio",
+     "San Pio da Pietrelcina", "Beata Vergine della Mercede", "San Cleofa",
+     "Santi Cosma e Damiano", "San Vincenzo de' Paoli", "San Venceslao",
+     "Santi Michele, Gabriele e Raffaele", "San Girolamo"},
+    {"Santa Teresa di Lisieux", "Santi Angeli Custodi", "San Gerardo", "San Francesco d'Assisi",
+     "San Placido", "San Bruno", "Beata Vergine del Rosario", "Santa Pelagia", "San Dionigi",
+     "San Daniele Comboni", "San Giovanni XXIII", "San Serafino", "Sant'Edoardo",
+     "San Callisto I", "Santa Teresa d'Avila", "Santa Edvige", "Sant'Ignazio di Antiochia",
+     "San Luca", "San Paolo della Croce", "Santa Irene", "Sant'Orsola", "San Giovanni Paolo II",
+     "San Giovanni da Capestrano", "Sant'Antonio Maria Claret", "San Crispino",
+     "Sant'Evaristo", "San Fiorenzo", "Santi Simone e Giuda", "San Narciso", "San Germano",
+     "San Quintino"},
+    {"Tutti i Santi", "Commemorazione dei defunti", "San Martino de Porres",
+     "San Carlo Borromeo", "San Zaccaria", "San Leonardo", "Sant'Ernesto", "San Goffredo",
+     "Dedicazione della Basilica Lateranense", "San Leone Magno", "San Martino di Tours",
+     "San Giosafat", "Sant'Omobono", "San Giocondo", "Sant'Alberto Magno",
+     "Santa Margherita di Scozia", "Santa Elisabetta d'Ungheria", "San Romano",
+     "Santa Matilde", "Sant'Edmondo", "Presentazione di Maria", "Santa Cecilia",
+     "San Clemente", "Sant'Andrea Dung-Lac", "Santa Caterina d'Alessandria", "San Corrado",
+     "San Virgilio", "San Giacomo della Marca", "San Saturnino", "Sant'Andrea apostolo"},
+    {"Sant'Eligio", "Santa Bibiana", "San Francesco Saverio", "Santa Barbara", "San Saba",
+     "San Nicol\u00F2", "Sant'Ambrogio", "Immacolata Concezione", "San Juan Diego",
+     "Beata Vergine di Loreto", "San Damaso", "Beata Vergine di Guadalupe", "Santa Lucia",
+     "San Giovanni della Croce", "Santa Virginia", "Santa Adelaide", "San Lazzaro",
+     "San Graziano", "San Dario", "San Liberato", "San Pietro Canisio",
+     "Santa Francesca Cabrini", "San Giovanni da Kety", "Santa Irma", "Natale del Signore",
+     "Santo Stefano", "San Giovanni apostolo", "Santi Innocenti", "San Tommaso Becket",
+     "Sant'Eugenio", "San Silvestro"}};
 
 void drawCalendar(int px, int py, int pw, int ph) {
   rtc_date_t today;
@@ -76,6 +183,12 @@ void drawCalendar(int px, int py, int pw, int ph) {
            MONTH_NAMES[(today.mon + 11) % 12], (int)today.year);
   drawText(buf, px + 22, py + 14, TL_DATUM, FS_TITLE, C_TEXT, C_PANEL);
 
+  // sotto il titolo: la festivita' di oggi o, in sua assenza, il santo del giorno
+  const char* todayHoliday = holidayName(todayDays, today.year, today.mon, today.day);
+  const char* subtitle = todayHoliday ? todayHoliday : SAINTS[(today.mon + 11) % 12][(today.day + 30) % 31];
+  drawText(subtitle, px + 22, py + 52, TL_DATUM, FS_LABEL, todayHoliday ? C_TEXT : C_TEXT_SOFT,
+           C_PANEL);
+
   // prima riga = settimana che precede il mese, ultima = settimana che lo segue
   const int32_t first = daysFromCivil(today.year, today.mon, 1);
   const int32_t last = first + daysInMonth(today.year, today.mon) - 1;
@@ -85,7 +198,7 @@ void drawCalendar(int px, int py, int pw, int ph) {
 
   const int colW = (pw - 30) / 7;
   const int x0 = px + 15;
-  const int headY = py + 56;
+  const int headY = py + 88;
   for (int c = 0; c < 7; c++) {
     drawText(WEEKDAYS[c], x0 + c * colW + colW / 2, headY, TC_DATUM, FS_SMALL, C_TEXT_SOFT, C_PANEL);
   }
@@ -101,7 +214,7 @@ void drawCalendar(int px, int py, int pw, int ph) {
 
       const bool inMonth = days >= first && days <= last;
       const bool isToday = days == todayDays;
-      const bool holiday = isHoliday(days, y, m, d);
+      const bool holiday = holidayName(days, y, m, d) != nullptr;
 
       const int cx = x0 + c * colW + colW / 2;
       const int top = gridY + r * rowH;

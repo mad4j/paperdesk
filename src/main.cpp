@@ -32,38 +32,53 @@ static uint32_t awakeLeftMs() {
 //  Azioni
 // =====================================================================
 
-static void syncClock(bool fullFirst = false) {
-  syncing = true;
-  render(fullFirst);
-  bool ok = syncTimeNtp();
-  syncing = false;
-  scheduleSync(ok);
-  render(true);
+// Esegue in un'unica connessione WiFi tutto cio' che e' scaduto (orologio, citazione,
+// meteo) e ridisegna una sola volta alla fine. La citazione si sceglie senza rete quando
+// la copia locale del database e' valida. Restituisce true se ha ridisegnato lo schermo.
+static bool networkTasks() {
+  bool doSync = syncDue();
+  bool doWeather = weatherDue();
+  bool doFortune = fortuneDue();
+  if (!doSync && !doWeather && !doFortune) return false;
+
+  bool full = false, header = false;
+  {
+    WifiSession session(doSync || doWeather || (doFortune && fortuneNeedsNetwork()));
+    if (doSync) {
+      syncing = true;
+#if SHOW_SYNC_PROGRESS
+      renderHeader();
+#endif
+      bool ok = syncTimeNtp();
+      syncing = false;
+      scheduleSync(ok);
+      header = true;  // cambiano l'ora e l'icona di stato del WiFi
+    }
+    // dopo la sincronizzazione l'orario potrebbe essere cambiato: si rivaluta
+    if (fortuneDue()) full = fortuneRefresh();
+    if (weatherDue() && weatherRefresh()) header = true;
+  }
+
+  if (full) render(false);
+  else if (header) renderHeader();
+  return full || header;
 }
 
 // Si apre tenendo premuto il tasto centrale per 2 secondi (o al primo avvio senza
 // credenziali).
 static void openWifiSetup() {
   bool changed = runWifiSetup();
+  render(true);  // lo schermo mostra ancora la configurazione WiFi
   if (changed && wifiSsid.length() > 0) {
+    minutesToSync = 0;
     minutesToFortune = 0;
     weatherLocationChanged();
-    syncClock(true);
-  } else {
-    render(true);
+    networkTasks();
   }
 }
 
-static void refreshFortune() {
-  if (fortuneRefresh()) render(false);
-}
-
-static void refreshWeather() {
-  if (weatherRefresh()) render(false);
-}
-
-// Elaborazione di un cambio di minuto: sensore, stato batteria, schermo.
-// `elapsed` puo' essere > 1 se si e' dormito piu' a lungo (modalita' batteria scarica).
+// Elaborazione di un cambio di minuto: sensore, stato batteria, attivita' di rete, schermo.
+// `elapsed` puo' essere > 1 se si e' dormito piu' a lungo (batteria scarica o notte).
 static void minuteTick(const rtc_time_t& t) {
   int elapsed = (t.min - lastMinute + 60) % 60;
   lastMinute = t.min;
@@ -74,8 +89,8 @@ static void minuteTick(const rtc_time_t& t) {
   readSensor();
   updateCharging();
 
-  int every = lowBattery ? LOW_BATTERY_REFRESH_MIN : 1;
-  if (t.min % every == 0) render();
+  // se le attivita' di rete hanno ridisegnato, l'ora e i valori sono gia' aggiornati
+  if (!networkTasks() && t.min % refreshEveryMin(t) == 0) renderHeader();
 }
 
 // Tasto centrale premuto 2 secondi: configurazione WiFi.
@@ -97,22 +112,25 @@ static void warmStart() {
   M5.RTC.begin();
   M5.SHT30.Begin();
   canvas.createCanvas(W, H);
-  initFonts();
+  initFonts(false);  // la barra in alto basta quasi sempre; il resto si crea in render()
   storageBegin();
   loadWifi();
-  readSensor();
 
   rtc_time_t t;
   M5.RTC.getTime(&t);
   // il timer di risveglio e' impreciso: se ci si sveglia un attimo prima del cambio
   // di minuto, si attende invece di tornare a dormire
-  if (t.min == lastMinute && esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER) {
-    for (int i = 0; i < 50 && t.min == lastMinute; i++) {
+  bool timerWake = esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER;
+  bool early = calibrateWakeTimer(t) || (timerWake && t.min == lastMinute);
+  if (early) {
+    int start = t.min;
+    for (int i = 0; i < 50 && t.min == start; i++) {
       delay(100);
       M5.RTC.getTime(&t);
     }
   }
-  if (t.min != lastMinute) minuteTick(t);
+  if (t.min != lastMinute) minuteTick(t);  // legge il sensore
+  else readSensor();                       // altrimenti serve per eventuali ridisegni
   if (wokeByButton()) awakeUntil = millis() + AWAKE_WINDOW_MS;
 }
 #endif
@@ -154,11 +172,17 @@ void setup() {
   // schermata subito visibile con l'icona di sincronizzazione attiva
   syncing = wifiSsid.length() > 0;
   render(true);
-  bool synced = ensureTime();
-  syncing = false;
-  scheduleSync(synced);
   minutesToFortune = 0;
   weatherLocationChanged();  // all'avvio la posizione si ricava di nuovo dall'IP
+  {
+    // ora, citazione e meteo in un'unica connessione
+    WifiSession session(wifiSsid.length() > 0);
+    bool synced = ensureTime();
+    syncing = false;
+    scheduleSync(synced);
+    if (fortuneDue()) fortuneRefresh();
+    if (weatherDue()) weatherRefresh();
+  }
 
   rtc_time_t t;
   M5.RTC.getTime(&t);
@@ -170,9 +194,7 @@ void setup() {
 void loop() {
   M5.update();
   handleInput();
-  if (syncDue()) syncClock();
-  if (fortuneDue()) refreshFortune();
-  if (weatherDue()) refreshWeather();
+  networkTasks();
 
   // controlla il minuto dell'RTC una volta al secondo
   static uint32_t lastCheck = 0;

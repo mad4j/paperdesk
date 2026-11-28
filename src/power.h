@@ -1,11 +1,20 @@
 #pragma once
 
-#include <Arduino.h>
+#include <M5EPD.h>
 
 int batteryPct();
 
 extern bool charging;
 extern bool lowBattery;  // batteria scarica e non in carica: modalita' risparmio
+
+// Ogni quanti minuti aggiornare lo schermo all'orario `t`: 1, o di piu' con batteria
+// scarica o di notte (config.h).
+int refreshEveryMin(const rtc_time_t& t);
+
+// Dopo un risveglio dal deep sleep con il timer: impara di quanto il timer sbaglia e lo
+// compensa nel prossimo sonno. `t` e' l'ora letta subito al risveglio. Restituisce true se
+// ci si e' svegliati prima dell'aggiornamento previsto (e va atteso).
+bool calibrateWakeTimer(const rtc_time_t& t);
 
 // Da chiamare una volta al minuto: aggiorna `charging` e `lowBattery`.
 void updateCharging();

@@ -1,5 +1,6 @@
 #include "fortune.h"
 #include <HTTPClient.h>
+#include <LittleFS.h>
 #include <WiFiClientSecure.h>
 #include <esp_heap_caps.h>
 #include <math.h>
@@ -12,8 +13,17 @@
 RTC_DATA_ATTR int32_t fortuneDay = 0;
 RTC_DATA_ATTR int32_t minutesToFortune = 0;
 
+// Copia locale del database in flash (LittleFS) e stato della sua validita': esiste, e
+// quando e' stata verificata l'ultima volta con il sito (giorno UTC).
+static const char* CACHE_FILE = "/quotes.json";
+static const size_t MAX_CACHE_SIZE = 256 * 1024;
+static RTC_DATA_ATTR bool haveCache = false;
+static RTC_DATA_ATTR int32_t cacheCheckedDay = 0;
+
 void fortuneInit() {
   fortuneDay = prefs.getInt("qday", 0);
+  haveCache = prefs.getBool("qhave", false);
+  cacheCheckedDay = prefs.getInt("qchk", 0);
 }
 
 bool fortuneLoad(Quote& q) {
@@ -23,8 +33,14 @@ bool fortuneLoad(Quote& q) {
 }
 
 bool fortuneDue() {
-  return wifiSsid.length() > 0 && !lowBattery && rtcPlausible() && minutesToFortune <= 0 &&
-         fortuneDay != utcDayNumber();
+  return !lowBattery && minutesToFortune <= 0 && (wifiSsid.length() > 0 || haveCache) &&
+         rtcPlausible() && fortuneDay != utcDayNumber();
+}
+
+bool fortuneNeedsNetwork() {
+  if (wifiSsid.length() == 0) return false;
+  int32_t age = utcDayNumber() - cacheCheckedDay;
+  return !haveCache || age >= FORTUNE_REVALIDATE_DAYS || age < 0;
 }
 
 // ---------------------------------------------------------------------
@@ -232,9 +248,53 @@ static bool storeQuote(const char* json, size_t len, int32_t day) {
   return true;
 }
 
-bool fortuneRefresh() {
-  int32_t day = utcDayNumber();
+static bool writeCache(const char* data, size_t len) {
+  if (!LittleFS.begin(true)) return false;
+  File f = LittleFS.open(CACHE_FILE, "w");
+  bool ok = f && f.write((const uint8_t*)data, len) == len;
+  if (f) f.close();
+  if (!ok) LittleFS.remove(CACHE_FILE);
+  LittleFS.end();
+  return ok;
+}
+
+// Sceglie la citazione di `day` dalla copia locale e la salva. Se la copia manca o e'
+// rovinata la dimentica, cosi' verra' riscaricata.
+static bool pickFromCache(int32_t day) {
   bool ok = false;
+  if (LittleFS.begin(true)) {
+    File f = LittleFS.open(CACHE_FILE, "r");
+    if (f) {
+      size_t n = f.size();
+      char* buf = n > 0 && n <= MAX_CACHE_SIZE
+                      ? (char*)heap_caps_malloc(n + 1, MALLOC_CAP_SPIRAM)
+                      : nullptr;
+      if (buf) {
+        if (f.read((uint8_t*)buf, n) == n) {
+          buf[n] = 0;
+          ok = storeQuote(buf, n, day);
+        }
+        heap_caps_free(buf);
+      }
+      f.close();
+    }
+    LittleFS.end();
+  }
+  if (!ok) {
+    haveCache = false;
+    prefs.putBool("qhave", false);
+  }
+  return ok;
+}
+
+static void markChecked(int32_t day) {
+  cacheCheckedDay = day;
+  prefs.putInt("qchk", day);
+}
+
+// Scarica il database solo se il sito e' cambiato (richiesta condizionata con ETag) e
+// aggiorna la copia locale. Se non riesce resta quella che c'e'.
+static void updateCache(int32_t day) {
   if (wifiConnect()) {
     // Contenuto pubblico e non sensibile: non si verifica il certificato per non
     // dover incorporare (e aggiornare) i certificati radice nel firmware.
@@ -244,15 +304,39 @@ bool fortuneRefresh() {
     http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
     http.setTimeout(15000);
     if (http.begin(client, FORTUNE_URL)) {
-      if (http.GET() == HTTP_CODE_OK) {
+      const char* keys[] = {"ETag"};
+      http.collectHeaders(keys, 1);
+      String oldEtag = haveCache ? prefs.getString("qetag", "") : "";
+      if (oldEtag.length() > 0) http.addHeader("If-None-Match", oldEtag);
+
+      int code = http.GET();
+      if (code == HTTP_CODE_NOT_MODIFIED) {
+        markChecked(day);
+      } else if (code == HTTP_CODE_OK) {
+        String etag = http.header("ETag");
         PsramSink sink;
         int got = http.writeToStream(&sink);
-        if (got > 0 && !sink.overflow && sink.buf) ok = storeQuote(sink.buf, sink.len, day);
+        if (got > 0 && !sink.overflow && sink.buf &&
+            scanObjects(sink.buf, sink.buf + sink.len, -1, nullptr) > 0 &&
+            writeCache(sink.buf, sink.len)) {
+          prefs.putString("qetag", etag);
+          prefs.putBool("qhave", true);
+          haveCache = true;
+          markChecked(day);
+        }
       }
       http.end();
     }
   }
   wifiOff();
+}
+
+// La citazione del giorno si sceglie dalla copia locale: la rete serve solo per averla la
+// prima volta e per rivalidarla ogni FORTUNE_REVALIDATE_DAYS giorni.
+bool fortuneRefresh() {
+  int32_t day = utcDayNumber();
+  if (fortuneNeedsNetwork()) updateCache(day);
+  bool ok = haveCache && pickFromCache(day);
   minutesToFortune = ok ? 0 : 60;
   return ok;
 }

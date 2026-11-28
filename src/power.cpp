@@ -47,8 +47,48 @@ void powerInit() {
   setCpuFrequencyMhz(CPU_FREQ_MHZ);
 }
 
+static bool isNight(int hour) {
+#if NIGHT_REFRESH_MIN > 1
+  const int from = NIGHT_START_HOUR, to = NIGHT_END_HOUR;
+  if (from == to) return false;
+  return from < to ? (hour >= from && hour < to) : (hour >= from || hour < to);
+#else
+  return false;
+#endif
+}
+
+int refreshEveryMin(const rtc_time_t& t) {
+  int every = 1;
+  if (lowBattery) every = max(every, (int)LOW_BATTERY_REFRESH_MIN);
+  if (isNight(t.hour)) every = max(every, (int)NIGHT_REFRESH_MIN);
+  return every;
+}
+
 #if DEEP_SLEEP
 
+// Il timer del deep sleep usa l'oscillatore RC interno, che sbaglia di qualche punto
+// percentuale: senza correzione ci si sveglia in anticipo e si resta svegli ad aspettare il
+// cambio di minuto. Si impara l'errore osservato al risveglio (in ppm) e lo si compensa.
+static RTC_DATA_ATTR int32_t timerDriftPpm = 0;
+static RTC_DATA_ATTR int32_t lastSleepMs = 0;
+static RTC_DATA_ATTR int8_t targetMin = -1;
+
+bool calibrateWakeTimer(const rtc_time_t& t) {
+  if (esp_sleep_get_wakeup_cause() != ESP_SLEEP_WAKEUP_TIMER || targetMin < 0 ||
+      lastSleepMs <= 0) {
+    return false;
+  }
+  int32_t errMs = 0;  // > 0: si e' dormito troppo poco
+  bool early = t.min == (targetMin + 59) % 60;
+  if (early) errMs = (60 - t.sec) * 1000;
+  else if (t.min == targetMin && t.sec >= 2) errMs = -(t.sec - 1) * 1000;
+  targetMin = -1;
+  if (errMs == 0) return early;
+  // mezzo guadagno: l'RTC ha risoluzione di un secondo
+  int64_t delta = (int64_t)errMs * 1000000 / lastSleepMs / 2;
+  timerDriftPpm = (int32_t)constrain((int64_t)timerDriftPpm + delta, -100000, 100000);
+  return early;
+}
 // Durante il deep sleep l'alimentazione principale (GPIO 2) e quella del controller
 // e-ink (GPIO 23) vanno mantenute con il "hold", altrimenti la scheda si spegne.
 static const gpio_num_t HELD_PINS[] = {(gpio_num_t)M5EPD_MAIN_PWR_PIN,
@@ -87,17 +127,20 @@ bool wokeByButton() {
 }
 
 // Dorme fino al prossimo aggiornamento dello schermo (inizio del prossimo minuto, o del
-// prossimo multiplo di LOW_BATTERY_REFRESH_MIN con batteria scarica). Si sveglia anche
-// con la ghiera laterale. Non ritorna: al risveglio riparte setup().
+// prossimo multiplo di refreshEveryMin() con batteria scarica o di notte). Si sveglia
+// anche con la ghiera laterale. Non ritorna: al risveglio riparte setup().
 static void deepSleepUntilNextRefresh() {
   rtc_time_t t;
   M5.RTC.getTime(&t);
-  int every = lowBattery ? LOW_BATTERY_REFRESH_MIN : 1;
+  int every = refreshEveryMin(t);
   int mins = every - (t.min % every);
-  uint64_t ms = ((uint64_t)mins * 60 - t.sec) * 1000ULL + 100;
+  int64_t nominalMs = ((int64_t)mins * 60 - t.sec) * 1000 + 100;
+  lastSleepMs = (int32_t)nominalMs;
+  targetMin = (t.min + mins) % 60;
+  int64_t ms = nominalMs + nominalMs * timerDriftPpm / 1000000;
 
   M5.EPD.StandBy();
-  esp_sleep_enable_timer_wakeup(ms * 1000ULL);
+  esp_sleep_enable_timer_wakeup((uint64_t)ms * 1000ULL);
   esp_sleep_enable_ext0_wakeup((gpio_num_t)M5EPD_KEY_LEFT_PIN, 0);
   esp_sleep_enable_ext1_wakeup(1ULL << M5EPD_KEY_RIGHT_PIN, ESP_EXT1_WAKEUP_ALL_LOW);
   for (gpio_num_t p : HELD_PINS) gpio_hold_en(p);
@@ -115,6 +158,7 @@ void idleWait(uint32_t awakeMs) {
 
 #else
 
+bool calibrateWakeTimer(const rtc_time_t&) { return false; }
 bool isWarmBoot() { return false; }
 void wakeInit() {}
 bool wokeByButton() { return false; }

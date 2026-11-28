@@ -12,23 +12,39 @@ extern const uint8_t fontStart[] asm("_binary_fonts_Lato_Bold_ttf_start");
 extern const uint8_t fontEnd[] asm("_binary_fonts_Lato_Bold_ttf_end");
 
 static bool fontOk = false;
+static bool allFonts = false;
 
-void initFonts() {
-  fontOk = canvas.loadFont(fontStart, fontEnd - fontStart) == ESP_OK;
-  if (fontOk) {
-    const struct { uint16_t size, cache; } renders[] = {
-        {FS_TIME, 16},      {FS_VALUE, 32},     {FS_TITLE, 64},   {FS_DATE, 64},
-        {FS_LABEL, 64},     {FS_SMALL, 64},     {FS_UNIT, 16},    {FS_QUOTE_L, 48},
-        {FS_QUOTE_M, 48},   {FS_QUOTE_S, 48},   {FS_DECIMAL, 16}};
-    // alcune dimensioni coincidono (es. testo della data e citazione piccola): un corpo
-    // gia' creato si salta, perche' createRender() fallirebbe e farebbe ripiegare
-    // tutta l'app sul font a bitmap
-    for (const auto& r : renders) {
-      if (canvas.isRenderExist(r.size)) continue;
-      fontOk = canvas.createRender(r.size, r.cache) == ESP_OK && fontOk;
-    }
+// `header`: corpi usati dalla sola barra in alto, che si aggiorna ogni minuto.
+static void createRenders(bool all) {
+  const struct { uint16_t size, cache; bool header; } renders[] = {
+      {FS_TIME, 16, true},    {FS_VALUE, 32, true},    {FS_TITLE, 64, false},
+      {FS_DATE, 64, true},    {FS_LABEL, 64, true},    {FS_SMALL, 64, false},
+      {FS_UNIT, 16, true},    {FS_QUOTE_L, 48, false}, {FS_QUOTE_M, 48, false},
+      {FS_QUOTE_S, 48, false}, {FS_DECIMAL, 16, true}};
+  // alcune dimensioni coincidono (es. testo della data e citazione piccola): un corpo
+  // gia' creato si salta, perche' createRender() fallirebbe e farebbe ripiegare
+  // tutta l'app sul font a bitmap
+  for (const auto& r : renders) {
+    if ((!all && !r.header) || canvas.isRenderExist(r.size)) continue;
+    fontOk = canvas.createRender(r.size, r.cache) == ESP_OK && fontOk;
   }
+}
+
+// Con `all` false si creano solo i corpi della barra in alto (risveglio dal deep sleep
+// per il solo aggiornamento del minuto); gli altri con ensureAllFonts().
+void initFonts(bool all) {
+  fontOk = canvas.loadFont(fontStart, fontEnd - fontStart) == ESP_OK;
+  if (fontOk) createRenders(all);
+  allFonts = all;
   // Senza font TTF si ripiega sul font a bitmap (senza antialiasing)
+  if (!fontOk) canvas.useFreetypeFont(false);
+}
+
+void ensureAllFonts() {
+  if (allFonts) return;
+  allFonts = true;
+  if (!fontOk) return;
+  createRenders(true);
   if (!fontOk) canvas.useFreetypeFont(false);
 }
 
@@ -59,14 +75,33 @@ void drawValue(const char* num, const char* unit, int x, int y) {
   drawText(unit, x + w + 4, y + topShift, TL_DATUM, FS_UNIT, C_TEXT, C_PANEL);
 }
 
+static RTC_DATA_ATTR int pushCount = 0;
+
+static m5epd_update_mode_t updateMode(bool full) {
+  return full || (++pushCount % FULL_REFRESH_EVERY == 0) ? UPDATE_MODE_GC16 : UPDATE_MODE_GL16;
+}
+
 void pushScreen(bool full) {
-  static RTC_DATA_ATTR int count = 0;
-  bool gc = full || (++count % 15 == 0);
+  m5epd_update_mode_t mode = updateMode(full);
 #if EPD_STANDBY
   M5.EPD.Active();
 #endif
-  canvas.pushCanvas(0, 0, gc ? UPDATE_MODE_GC16 : UPDATE_MODE_GL16);
+  canvas.pushCanvas(0, 0, mode);
 #if EPD_STANDBY
   M5.EPD.StandBy();  // attende la fine dell'aggiornamento, poi riduce i consumi
+#endif
+}
+
+// Le prime `h` righe del canvas sono contigue in memoria: si trasferisce e si aggiorna
+// solo quella fascia a tutta larghezza.
+void pushTopStrip(int h, bool full) {
+  m5epd_update_mode_t mode = updateMode(full);
+#if EPD_STANDBY
+  M5.EPD.Active();
+#endif
+  M5.EPD.WritePartGram4bpp(0, 0, W, h, (uint8_t*)canvas.frameBuffer(0));
+  M5.EPD.UpdateArea(0, 0, W, h, mode);
+#if EPD_STANDBY
+  M5.EPD.StandBy();
 #endif
 }
