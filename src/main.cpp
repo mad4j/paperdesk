@@ -376,7 +376,7 @@ void drawWifiGlyph(int cx, int cy, uint8_t color, bool off) {
   }
 }
 
-// Pannello di stato in alto a destra: Wi-Fi (scuro mentre e' collegato, chiaro
+// Pannello di stato a destra: Wi-Fi (scuro mentre e' collegato, chiaro
 // e barrato se non configurato o se l'ultima sincronizzazione e' fallita) e,
 // sotto, l'icona di sincronizzazione dell'orologio, visibile solo mentre sincronizza.
 void drawStatusPanel(int px, int pw) {
@@ -385,20 +385,30 @@ void drawStatusPanel(int px, int pw) {
   uint8_t color = wifiLinked ? C_TEXT : (off ? C_BAR_PREV : C_TEXT_SOFT);
   drawWifiGlyph(cx, 50, color, off && !wifiLinked);
 
-  if (syncing) {
-    canvas.fillRoundRect(cx - 21, 71, 42, 42, 10, C_TEXT);
-    drawSyncGlyph(cx, 92, 0);
-  }
+  if (syncing) drawSyncGlyph(cx, 92, C_TEXT);
 }
 
-// Valore e etichetta della batteria, come per temperatura e umidita'; il
-// fulmine accanto all'etichetta indica che e' in carica.
+// Batteria: icona con il livello di carica (e il fulmine al centro quando e' in
+// carica) e, sotto, la percentuale in tono discreto. Centrata nella sezione di
+// sinistra del pannello, larga 175 px a partire da `px`.
 void drawBattery(int px) {
+  const int bw = 70, bh = 38;
+  const int bx = px + 87 - (bw + 6) / 2, by = 24;
+  int pct = batteryPct();
+
+  canvas.drawRoundRect(bx, by, bw, bh, 7, C_TEXT);
+  canvas.drawRoundRect(bx + 1, by + 1, bw - 2, bh - 2, 6, C_TEXT);
+  canvas.fillRoundRect(bx + bw, by + 11, 6, 16, 2, C_TEXT);
+  int fw = max(pct > 0 ? 3 : 0, (bw - 10) * pct / 100);
+  if (fw > 0) {
+    // in carica il riempimento e' chiaro, per far risaltare il fulmine
+    canvas.fillRoundRect(bx + 5, by + 5, fw, bh - 10, 3, charging ? C_BAR_PREV : C_BAR_TODAY);
+  }
+  if (charging) drawBolt(bx + (bw - 16) / 2, by + 4, C_TEXT);
+
   char buf[8];
-  snprintf(buf, sizeof(buf), "%d", batteryPct());
-  drawValue(buf, "%", px + 20, 16);
-  drawText("Batteria", px + 20, 82, TL_DATUM, FS_LABEL, C_TEXT_SOFT, C_PANEL);
-  if (charging) drawBolt(px + 110, 77, C_TEXT);
+  snprintf(buf, sizeof(buf), "%d%%", pct);
+  drawText(buf, bx + (bw + 6) / 2, by + bh + 10, TC_DATUM, FS_DATE, C_TEXT_SOFT, C_PANEL);
 }
 
 void drawHeader() {
@@ -412,8 +422,8 @@ void drawHeader() {
   drawPanel(15, 8, 260, 112);
   drawPanel(285, 8, 215, 112);
   drawPanel(510, 8, 170, 112);
-  drawPanel(690, 8, 170, 112);
-  drawPanel(870, 8, 75, 112);
+  drawPanel(690, 8, 255, 112);
+  canvas.drawFastVLine(865, 24, 80, C_GRID);  // separa la batteria dalle icone di stato
 
   drawStatusPanel(870, 75);
 
