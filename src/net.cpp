@@ -49,6 +49,7 @@ static bool connectNow(uint32_t timeoutMs) {
   }
 
   if (ok) {
+    wifiLinked = true;
     wifiLastRssi = WiFi.RSSI();
     const uint8_t* now = WiFi.BSSID();
     if (!cached || channel != WiFi.channel() || memcmp(now, bssid, sizeof(bssid)) != 0) {
@@ -61,6 +62,7 @@ static bool connectNow(uint32_t timeoutMs) {
 }
 
 static void shutDown() {
+  wifiLinked = false;
   WiFi.disconnect(true);
   WiFi.mode(WIFI_OFF);
   setCpuFrequencyMhz(CPU_FREQ_MHZ);

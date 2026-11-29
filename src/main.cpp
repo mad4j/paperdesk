@@ -82,7 +82,11 @@ static bool networkTasks() {
     if (weatherDue() && weatherRefresh()) header = true;
     // le notizie si ridisegnano solo se e' aperta la loro pagina
     if (newsDue() && newsRefresh() && currentPage == PAGE_NEWS) full = true;
-    if (photoDue() && photoRefresh() && currentPage == PAGE_PHOTO) photoChanged = true;
+    if (photoDue()) {
+      bool changed = photoRefresh();
+      if (currentPage == PAGE_PHOTO) photoChanged = changed;
+      else header = true;  // l'icona WiFi torna chiara dopo il download
+    }
   }
 
   // la foto ha una pagina a tutto schermo: si ridisegna solo per la nuova foto

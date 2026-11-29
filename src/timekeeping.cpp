@@ -55,7 +55,6 @@ bool syncTimeNtp() {
 
   bool ok = false;
   if (wifiConnect()) {
-    wifiLinked = true;
 #if SHOW_SYNC_PROGRESS
     renderHeader();  // mostra l'icona Wi-Fi attiva
 #endif
@@ -66,7 +65,6 @@ bool syncTimeNtp() {
       ok = true;
     }
   }
-  wifiLinked = false;
   wifiOff();
   return ok;
 }
