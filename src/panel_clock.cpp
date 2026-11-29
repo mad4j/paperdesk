@@ -96,7 +96,7 @@ static void drawTemperature(float temp, int x, int y) {
 // massima, minima e probabilita' di pioggia.
 static void drawWeather(int x) {
   const int ix = x + 63, right = x + 182;
-  drawWeatherIcon(ix, 70, weatherCode, C_TEXT);
+  drawWeatherIcon(ix, 8 + 112 / 2, weatherCode, C_TEXT);  // centro verticale del pannello
   char buf[16];
   if (weatherTempMax != WEATHER_TEMP_UNKNOWN) {
     snprintf(buf, sizeof(buf), "%d\u00B0", weatherTempMax);
