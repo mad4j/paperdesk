@@ -349,8 +349,27 @@ static bool photoDraw(int cw, int ch) {
       const int x0 = ((cw - hd.w) / 2) & ~1;  // pari: si scrivono byte interi
       const int y0 = (ch - hd.h) / 2;
       ok = true;
+      uint32_t sum = 0, count = 0;  // grigio medio del bordo della foto
       for (int y = 0; y < hd.h && ok; y++) {
-        ok = f.read(fb + (size_t)(y0 + y) * (cw / 2) + x0 / 2, hd.w / 2) == (size_t)(hd.w / 2);
+        uint8_t* row = fb + (size_t)(y0 + y) * (cw / 2) + x0 / 2;
+        ok = f.read(row, hd.w / 2) == (size_t)(hd.w / 2);
+        if (!ok) break;
+        if (y == 0 || y == hd.h - 1) {
+          for (int i = 0; i < hd.w / 2; i++) sum += (row[i] >> 4) + (row[i] & 0x0F);
+          count += hd.w;
+        } else {
+          sum += (row[0] >> 4) + (row[hd.w / 2 - 1] & 0x0F);
+          count += 2;
+        }
+      }
+      if (ok && count > 0) {
+        // i margini non coperti dalla foto prendono il colore del suo bordo
+        const uint8_t bg = (sum + count / 2) / count;
+        const int right = cw - x0 - hd.w, bottom = ch - y0 - hd.h;
+        if (y0 > 0) canvas.fillRect(0, 0, cw, y0, bg);
+        if (bottom > 0) canvas.fillRect(0, y0 + hd.h, cw, bottom, bg);
+        if (x0 > 0) canvas.fillRect(0, y0, x0, hd.h, bg);
+        if (right > 0) canvas.fillRect(x0 + hd.w, y0, right, hd.h, bg);
       }
     }
     if (f) f.close();
