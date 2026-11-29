@@ -7,6 +7,7 @@
 #include "power.h"
 #include "storage.h"
 #include "timekeeping.h"
+#include "ui.h"
 
 RTC_DATA_ATTR int32_t minutesToNews = 0;
 
@@ -48,6 +49,9 @@ int newsUpdatedMinute() {
 }
 
 bool newsDue() {
+  // sulle pagine a tutto schermo (Arte, Calendario) non si accende il WiFi per le notizie:
+  // il download slitta al ritorno su Home o Notizie
+  if (currentPage == PAGE_ART || currentPage == PAGE_CALENDAR) return false;
   return wifiSsid.length() > 0 && !lowBattery && rtcPlausible() && minutesToNews <= 0;
 }
 
