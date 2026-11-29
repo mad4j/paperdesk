@@ -28,6 +28,14 @@ static void drawClockGlyph(int cx, int cy, uint8_t color) {
   canvas.drawLine(cx, cy, cx + 6, cy + 3, 3, color);  // lancetta delle ore
 }
 
+// Triangolo di avviso con punto esclamativo, centrato in (cx, cy): dati/ora obsoleti.
+static void drawWarningGlyph(int cx, int cy, uint8_t color) {
+  canvas.fillTriangle(cx, cy - 18, cx - 20, cy + 14, cx + 20, cy + 14, color);
+  canvas.fillTriangle(cx, cy - 10, cx - 13, cy + 10, cx + 13, cy + 10, C_PANEL);
+  canvas.fillRoundRect(cx - 2, cy - 4, 4, 9, 1, color);
+  canvas.fillCircle(cx, cy + 8, 2, color);
+}
+
 // Glifo Wi-Fi (punto e tre archi) con il punto in (cx, cy); barrato se `off`.
 static void drawWifiGlyph(int cx, int cy, uint8_t color, bool off) {
   canvas.fillCircle(cx, cy, 3, color);
@@ -44,13 +52,15 @@ static void drawWifiGlyph(int cx, int cy, uint8_t color, bool off) {
 
 // Icone di stato sotto la batteria: Wi-Fi a sinistra (scuro mentre e' collegato,
 // chiaro e barrato se non configurato o se l'ultima sincronizzazione e' fallita) e
-// orologio a destra (scuro mentre l'ora si sincronizza, chiaro altrimenti).
+// orologio a destra (scuro mentre l'ora si sincronizza, chiaro altrimenti), che diventa
+// un triangolo di avviso se la sincronizzazione non e' riuscita e i dati sono obsoleti.
 // `cx` e' il centro del pannello.
 static void drawStatusIcons(int cx) {
   bool off = wifiSsid.length() == 0 || !lastSyncOk;
   uint8_t wifiColor = wifiLinked ? C_TEXT : (off ? C_BAR_PREV : C_TEXT_SOFT);
   drawWifiGlyph(cx - 22, 98, wifiColor, off && !wifiLinked);
-  drawClockGlyph(cx + 22, 86, syncing ? C_TEXT : C_BAR_PREV);
+  if (off && !syncing) drawWarningGlyph(cx + 22, 86, C_TEXT);
+  else drawClockGlyph(cx + 22, 86, syncing ? C_TEXT : C_BAR_PREV);
 }
 
 // Batteria: icona compatta con il livello di carica (e il fulmine al centro quando
