@@ -105,8 +105,8 @@ static bool isNight(int hour) {
 }
 
 int refreshEveryMin(const rtc_time_t& t) {
-  // fuori dalla Home si aggiorna ogni minuto: il ritorno automatico non deve ritardare
-  if (currentPage != PAGE_HOME) return 1;
+  // su Notizie e Arte si aggiorna ogni minuto: il ritorno automatico non deve ritardare
+  if (currentPage == PAGE_NEWS || currentPage == PAGE_ART) return 1;
   int every = 1;
   if (lowBattery) every = max(every, (int)LOW_BATTERY_REFRESH_MIN);
   if (isNight(t.hour)) every = max(every, (int)NIGHT_REFRESH_MIN);

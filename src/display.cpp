@@ -19,6 +19,7 @@ static void createRenders(bool all) {
   const struct { uint16_t size, cache; bool header; } renders[] = {
       {FS_TIME, 16, true},    {FS_VALUE, 32, true},    {FS_TITLE, 64, false},
       {FS_DATE, 64, true},    {FS_LABEL, 64, true},    {FS_SMALL, 64, false},
+      {FS_MINI, 48, false},
       {FS_UNIT, 16, true},    {FS_QUOTE_L, 48, false}, {FS_QUOTE_M, 48, false},
       {FS_QUOTE_S, 48, false}, {FS_DECIMAL, 16, true}, {FS_PCT, 8, true}};
   // alcune dimensioni coincidono (es. testo della data e citazione piccola): un corpo
@@ -143,4 +144,53 @@ void pushTopStrip(int h, bool full) {
 #if EPD_STANDBY
   M5.EPD.StandBy();
 #endif
+}
+
+bool beginPortrait() {
+  canvas.deleteCanvas();
+  canvas.createCanvas(H, W);
+  if (canvas.frameBuffer() != nullptr) return true;
+  canvas.deleteCanvas();
+  canvas.createCanvas(W, H);
+  return false;
+}
+
+// Pixel a 4 bit: il pixel pari e' nel nibble alto del byte (come in M5EPD_Canvas::readPixel).
+void endPortrait(bool full) {
+  const uint8_t* src = (const uint8_t*)canvas.frameBuffer();
+  const size_t size = (size_t)W * H / 2;
+  uint8_t* dst = (uint8_t*)ps_malloc(size);
+  if (!dst) dst = (uint8_t*)malloc(size);
+  if (src && dst) {
+    const int srcStride = H / 2;  // il canvas verticale e' largo H pixel
+    for (int ly = 0; ly < H; ly++) {
+      uint8_t* row = dst + (size_t)ly * (W / 2);
+      for (int lx = 0; lx < W; lx += 2) {
+        uint8_t pair = 0;
+        for (int i = 0; i < 2; i++) {
+#if CALENDAR_ROTATE_CW
+          const int px = H - 1 - ly, py = lx + i;
+#else
+          const int px = ly, py = W - 1 - (lx + i);
+#endif
+          uint8_t v = src[(size_t)py * srcStride + (px >> 1)];
+          v = (px & 1) ? (v & 0x0F) : (v >> 4);
+          pair |= i == 0 ? v << 4 : v;
+        }
+        row[lx >> 1] = pair;
+      }
+    }
+    m5epd_update_mode_t mode = updateMode(full);
+#if EPD_STANDBY
+    M5.EPD.Active();
+#endif
+    M5.EPD.WritePartGram4bpp(0, 0, W, H, dst);
+    M5.EPD.UpdateArea(0, 0, W, H, mode);
+#if EPD_STANDBY
+    M5.EPD.StandBy();
+#endif
+  }
+  free(dst);
+  canvas.deleteCanvas();
+  canvas.createCanvas(W, H);
 }

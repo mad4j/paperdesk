@@ -17,6 +17,16 @@ static int32_t currentDay() {
 
 void render(bool full) {
   ensureAllFonts();
+  if (currentPage == PAGE_CALENDAR) {
+    // a tutto schermo e in verticale: il canvas verticale e' bianco (appena creato)
+    if (beginPortrait()) {
+      drawYearCalendar();
+      endPortrait(full);
+    }
+    drawnDay = currentDay();
+    drawnPage = currentPage;
+    return;
+  }
   canvas.fillCanvas(0);
   if (currentPage == PAGE_NEWS) drawNewsPanel();
   else if (currentPage == PAGE_ART) drawArtPanel();
@@ -37,8 +47,8 @@ void renderBatteryEmpty() {
 }
 
 void renderHeader(bool full) {
-  // la pagina Arte e' a tutto schermo: niente barra da aggiornare, l'immagine resta
-  if (currentPage == PAGE_ART && drawnPage == PAGE_ART) return;
+  // le pagine Arte e Calendario sono a tutto schermo: niente barra da aggiornare, l'immagine resta
+  if ((currentPage == PAGE_ART || currentPage == PAGE_CALENDAR) && drawnPage == currentPage) return;
   // cambio di giorno o di pagina (o schermo mai disegnato): il resto va rifatto
   if (drawnDay != currentDay() || drawnPage != currentPage) {
     render(full);

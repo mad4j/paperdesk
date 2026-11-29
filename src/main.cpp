@@ -40,7 +40,7 @@ static bool pageKeyUsed = false;
 static void goToPage(int page) {
   currentPage = page;
   if (page == PAGE_ART) artNext();  // a ogni visita una composizione diversa
-  if (page != PAGE_HOME) {
+  if (page == PAGE_NEWS || page == PAGE_ART) {  // Home e Calendario restano senza scadenza
     int minutes = page == PAGE_ART ? ART_REFRESH_MIN : NEWS_PAGE_TIMEOUT_MIN;
     pageDeadline = rtcSeconds() + minutes * 60;
   }
@@ -81,8 +81,8 @@ static bool networkTasks() {
     if (newsDue() && newsRefresh() && currentPage == PAGE_NEWS) full = true;
   }
 
-  // la pagina Arte non mostra nulla di cio' che si e' aggiornato: non si ridisegna
-  if (currentPage == PAGE_ART) return false;
+  // le pagine Arte e Calendario non mostrano nulla di cio' che si e' aggiornato: non si ridisegnano
+  if (currentPage == PAGE_ART || currentPage == PAGE_CALENDAR) return false;
   if (full) render(false);
   else if (header) renderHeader();
   return full || header;
@@ -121,9 +121,11 @@ static void minuteTick(const rtc_time_t& t) {
     render(true);  // ancora acceso (USB): si riprende normalmente
   }
 
-  // tempo scaduto: dalle notizie si torna alla Home, l'arte si rigenera
+  // tempo scaduto: dalle notizie si torna alla Home, l'arte si rigenera; il calendario
+  // annuale non ha scadenza
   bool redrawn = false;
-  if (currentPage != PAGE_HOME && (int32_t)(rtcSeconds() - pageDeadline) >= 0) {
+  if ((currentPage == PAGE_NEWS || currentPage == PAGE_ART) &&
+      (int32_t)(rtcSeconds() - pageDeadline) >= 0) {
     redrawn = true;
     goToPage(currentPage == PAGE_ART ? PAGE_ART : PAGE_HOME);
   }

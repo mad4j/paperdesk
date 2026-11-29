@@ -27,6 +27,7 @@ constexpr uint16_t FS_TITLE = 28;
 constexpr uint16_t FS_DATE = 26;
 constexpr uint16_t FS_LABEL = 22;
 constexpr uint16_t FS_SMALL = 20;
+constexpr uint16_t FS_MINI = 18;  // mesi del calendario annuale
 constexpr uint16_t FS_QUOTE_L = 40;  // citazioni, dalla piu' grande alla piu' piccola
 constexpr uint16_t FS_QUOTE_M = 32;
 constexpr uint16_t FS_QUOTE_S = 26;
@@ -61,3 +62,10 @@ void pushScreen(bool full);
 
 // Come pushScreen(), ma solo per le prime `h` righe dello schermo.
 void pushTopStrip(int h, bool full);
+
+// Pagine in verticale: beginPortrait() ricrea il canvas di H x W pixel (540 x 960) da
+// disegnare in verticale; endPortrait() lo ruota nel formato orizzontale del pannello,
+// lo invia allo schermo e ripristina il canvas orizzontale. Se beginPortrait() fallisce
+// il canvas e' gia' ripristinato e non si deve chiamare endPortrait().
+bool beginPortrait();
+void endPortrait(bool full);

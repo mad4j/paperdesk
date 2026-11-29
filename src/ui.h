@@ -1,7 +1,7 @@
 #pragma once
 
 // Pagine, in ordine di scorrimento con la ghiera laterale.
-enum Page { PAGE_HOME, PAGE_NEWS, PAGE_ART, PAGE_COUNT };
+enum Page { PAGE_HOME, PAGE_NEWS, PAGE_ART, PAGE_CALENDAR, PAGE_COUNT };
 
 // Pagina mostrata (in memoria RTC: sopravvive al deep sleep).
 extern int currentPage;
@@ -29,5 +29,7 @@ void drawArtPanel();
 // Sceglie algoritmo e seme della prossima composizione della pagina Arte.
 void artNext();
 void drawCalendar(int x, int y, int w, int h);
+// Calendario annuale, da disegnare sul canvas verticale (beginPortrait() in display.h).
+void drawYearCalendar();
 void drawFortuneCard(int x, int y, int w, int h);
 void drawNewsCard(int x, int y, int w, int h);

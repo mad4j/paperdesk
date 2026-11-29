@@ -100,3 +100,9 @@
 // Terza pagina, a tutto schermo: una composizione generativa che resta sulla pagina
 // (non torna alla Home) e viene rigenerata ogni ART_REFRESH_MIN minuti.
 #define ART_REFRESH_MIN 15
+
+// ---------- Calendario annuale ----------
+// Quarta pagina, a tutto schermo e in verticale: tutti i mesi dell'anno piu' dicembre
+// dell'anno prima e gennaio dell'anno dopo (attenuati). Non si aggiorna e non torna alla
+// Home. 1 = si legge ruotando il dispositivo in senso orario; 0 = in senso antiorario.
+#define CALENDAR_ROTATE_CW 1

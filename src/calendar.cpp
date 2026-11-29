@@ -61,7 +61,8 @@ static const char* holidayName(int32_t days, int y, int m, int d) {
       {1, 1, "Capodanno"},          {6, 1, "Epifania"},
       {25, 4, "Festa della Liberazione"}, {1, 5, "Festa del Lavoro"},
       {2, 6, "Festa della Repubblica"},   {15, 8, "Ferragosto"},
-      {1, 11, "Ognissanti"},        {8, 12, "Immacolata Concezione"},
+      {4, 10, "San Francesco d'Assisi"},  {1, 11, "Ognissanti"},
+      {8, 12, "Immacolata Concezione"},
       {25, 12, "Natale"},           {26, 12, "Santo Stefano"}};
   for (const auto& f : FIXED) {
     if (d == f.d && m == f.m) return f.name;
@@ -231,6 +232,75 @@ void drawCalendar(int px, int py, int pw, int ph) {
         const int cy = top + rowH / 2 - FS_LABEL * 14 / 100;  // le cifre stanno sopra il centro del corpo
         const int radius = min(colW / 2 - 4, rowH * 2 / 3);  // puo' sconfinare nelle righe vicine
         for (int t = 0; t < 3; t++) canvas.drawCircle(cx, cy, radius - t, C_TEXT);
+      }
+    }
+  }
+}
+
+// Calendario annuale per il canvas verticale (H x W): una griglia 3 x 5 con l'anno nella
+// prima casella, poi dicembre dell'anno prima, i dodici mesi e gennaio dell'anno dopo.
+// I due mesi fuori anno sono attenuati.
+void drawYearCalendar() {
+  static const char INITIALS[] = {'L', 'M', 'M', 'G', 'V', 'S', 'D'};
+  rtc_date_t today;
+  M5.RTC.getDate(&today);
+  const int year = today.year;
+  const int32_t todayDays = daysFromCivil(year, today.mon, today.day);
+
+  const int margin = 6, slotW = (H - 2 * margin) / 3, slotH = W / 5;
+  const int cw = (slotW - 6 - 8) / 7;  // larghezza di una colonna di giorni
+  char buf[32];
+
+  snprintf(buf, sizeof(buf), "%d", year);
+  drawText(buf, margin + slotW / 2, slotH / 2, MC_DATUM, FS_VALUE, C_TEXT, 0);
+
+  for (int i = 0; i < 14; i++) {
+    const bool dim = i == 0 || i == 13;
+    const int y = i == 0 ? year - 1 : (i == 13 ? year + 1 : year);
+    const int m = i == 0 ? 12 : (i == 13 ? 1 : i);
+
+    const int px = margin + ((i + 1) % 3) * slotW + 3, py = ((i + 1) / 3) * slotH + 4;
+    const int pw = slotW - 6, ph = slotH - 8;
+    if (dim) canvas.drawRoundRect(px, py, pw, ph, 10, C_GRID);
+    else drawPanel(px, py, pw, ph);
+    const uint8_t panel = dim ? 0 : C_PANEL;
+
+    if (dim) snprintf(buf, sizeof(buf), "%.3s %d", MONTH_NAMES[m - 1], y);
+    else snprintf(buf, sizeof(buf), "%s", MONTH_NAMES[m - 1]);
+    drawText(buf, px + 10, py + 6, TL_DATUM, FS_LABEL, dim ? C_BAR_PREV : C_TEXT, panel);
+
+    const int x0 = px + 4;
+    const int headY = py + 34;
+    for (int c = 0; c < 7; c++) {
+      char s[2] = {INITIALS[c], 0};
+      drawText(s, x0 + c * cw + cw / 2, headY, TC_DATUM, FS_MINI, dim ? C_BAR_PREV : C_TEXT_SOFT,
+               panel);
+    }
+
+    const int gridY = headY + FS_MINI + 2;
+    const int rowH = (py + ph - 4 - gridY) / 6;
+    const int32_t first = daysFromCivil(y, m, 1);
+    const int count = daysInMonth(y, m);
+    const int offset = (int)((first + 3) % 7);
+    for (int d = 1; d <= count; d++) {
+      const int cell = offset + d - 1;
+      const int cx = x0 + (cell % 7) * cw + cw / 2;
+      const int top = gridY + (cell / 7) * rowH;
+      const int32_t days = first + d - 1;
+      const bool holiday = holidayName(days, y, m, d) != nullptr;
+
+      uint8_t fg = dim ? C_BAR_PREV : C_TEXT, bg = panel;
+      if (holiday) {
+        bg = dim ? C_PANEL : C_BAR_PREV;
+        if (dim) fg = C_TEXT_SOFT;
+        canvas.fillRoundRect(cx - cw / 2 + 1, top + 1, cw - 2, rowH - 2, 5, bg);
+      }
+      snprintf(buf, sizeof(buf), "%d", d);
+      drawText(buf, cx, top + (rowH - FS_MINI) / 2, TC_DATUM, FS_MINI, fg, bg);
+
+      if (days == todayDays) {
+        const int cy = top + rowH / 2 - FS_MINI * 14 / 100;
+        for (int t = 0; t < 2; t++) canvas.drawCircle(cx, cy, 11 - t, C_TEXT);
       }
     }
   }
