@@ -21,6 +21,17 @@ static String untilText(int32_t minutes) {
   return "tra " + String(minutes / (24 * 60)) + " g";
 }
 
+// Dominio di un indirizzo, senza schema, percorso e "www."
+static String hostOf(const char* url) {
+  String s = url;
+  int p = s.indexOf("://");
+  if (p >= 0) s = s.substring(p + 3);
+  int slash = s.indexOf('/');
+  if (slash >= 0) s = s.substring(0, slash);
+  if (s.startsWith("www.")) s = s.substring(4);
+  return s;
+}
+
 static String ellipsize(const String& s, int maxChars) {
   if ((int)s.length() <= maxChars) return s;
   String out = s.substring(0, maxChars - 3);
@@ -113,7 +124,7 @@ void drawStatusCard(int px, int py, int pw, int ph) {
   };
 
   const int rows = sizeof(left) / sizeof(left[0]);
-  const int top = py + 64, rowH = (ph - 64 - 8) / rows;
+  const int top = py + 64, rowH = 38;  // sotto restano le righe delle fonti
   const int colW = pw / 2;
   const int labelW = 160;
   canvas.drawFastVLine(px + colW, top + 4, rowH * rows - 8, C_GRID);
@@ -126,6 +137,29 @@ void drawStatusCard(int px, int py, int pw, int ph) {
       drawText(col[i].label, x, y, ML_DATUM, FS_SMALL, C_TEXT_SOFT, C_PANEL);
       drawText(col[i].value.c_str(), x + labelW, y, ML_DATUM, FS_LABEL, C_TEXT, C_PANEL);
       if (i < rows - 1) canvas.drawFastHLine(x - 6, y + rowH / 2, colW - 40, C_GRID);
+    }
+  }
+
+  // da dove arrivano le informazioni
+  const String ntp = "pool.ntp.org, time.google.com";
+  const String weather = "open-meteo.com, ipwho.is";
+  const String news = hostOf(NEWS_URL);
+  const String quote = hostOf(FORTUNE_URL);
+  const String photo = hostOf(PHOTO_URL);
+  const Row sources[2][3] = {
+      {{"Ora", ntp}, {"Meteo", weather}, {"Notizie", news}},
+      {{"Citazione", quote}, {"Foto", photo}, {"", ""}},
+  };
+  const int srcTop = top + rows * rowH + 6, srcH = 26;
+  canvas.drawFastHLine(px + 20, srcTop - 3, pw - 40, C_GRID);
+  for (int c = 0; c < 2; c++) {
+    const int x = px + c * colW + 22;
+    for (int i = 0; i < 3; i++) {
+      if (sources[c][i].value.length() == 0) continue;
+      const int y = srcTop + i * srcH + srcH / 2 + 2;
+      const String label = String(sources[c][i].label) + ": ";
+      const int w = drawText(label.c_str(), x, y, ML_DATUM, FS_SMALL, C_TEXT_SOFT, C_PANEL);
+      drawText(sources[c][i].value.c_str(), x + w, y, ML_DATUM, FS_SMALL, C_TEXT, C_PANEL);
     }
   }
 }
