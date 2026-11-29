@@ -20,16 +20,18 @@ La citazione del giorno della pagina <https://mad4j.github.io/fortune-js/>, con 
 Grafica in toni di grigio, con riquadri dai bordi arrotondati.
 
 ### Pagine e notizie
-Con la ghiera laterale si cambia pagina: **G37** va alla pagina precedente, **G39** alla successiva (Home → Notizie → Home). Anche dal deep sleep: il tasto sveglia il dispositivo e cambia subito pagina (con un refresh completo dello schermo). La barra in alto resta uguale in entrambe le pagine.
+Con la ghiera laterale si cambia pagina: **G37** va alla pagina precedente, **G39** alla successiva (Home → Notizie → Arte → Home). Anche dal deep sleep: il tasto sveglia il dispositivo e cambia subito pagina (con un refresh completo dello schermo). La barra in alto resta uguale nelle pagine Home e Notizie.
 
 La pagina **Notizie** mostra i titoli dell'ultimo feed RSS (di default [ANSA](https://www.ansa.it/sito/ansait_rss.xml), cambiabile con `NEWS_URL`), con l'ora dell'ultimo aggiornamento. Il feed si scarica ogni `NEWS_REFRESH_MIN` minuti (60) nella stessa connessione WiFi di ora, meteo e citazione, anche se la pagina non è aperta; se il download fallisce si riprova dopo 15 minuti. I titoli restano salvati in memoria e si leggono anche senza rete. Dopo `NEWS_PAGE_TIMEOUT_MIN` minuti dall'ultima pressione della ghiera si torna da soli alla Home. Sulla pagina Notizie lo schermo si aggiorna ogni minuto, anche di notte o con la batteria scarica, per rispettare il ritorno alla Home.
+
+La pagina **Arte** mostra una composizione di arte generativa a tutto schermo, senza barra in alto. A ogni visita, e poi ogni `ART_REFRESH_MIN` minuti (15), si passa al successivo di sedici algoritmi, con un seme casuale (e, a volte, in negativo): campo di flusso (particelle che seguono un campo di rumore), cerchi impacchettati, tessere di Truchet, Mondrian ricorsivo, Spirografo, curve di livello, diagramma di Voronoi, onde interferenti, insieme di Julia, automi cellulari (regole di Wolfram), fillotassi (angolo aureo), albero frattale, armonografo, rilievi a righe sovrapposte, attrattore di Clifford e retino a punti. A differenza delle Notizie, la pagina non torna alla Home: resta aperta e si rigenera da sola. Non c'è la barra in alto, quindi nessun altro aggiornamento periodico dello schermo.
 
 ## Struttura del codice
 - `src/main.cpp`: avvio, ciclo principale, gestione dei tasti
 - `src/ui.cpp`, `src/panel_clock.cpp`: schermata e barra in alto; `src/calendar.cpp`: calendario e festività; `src/fortune_card.cpp`: riquadro della citazione
 - `src/display.cpp`: canvas, font, primitive di disegno
 - `src/sensor.cpp`: sensore; `src/history.cpp`: storico e grafico; `src/timekeeping.cpp`: RTC e NTP
-- `src/fortune.cpp`: download e scelta della citazione; `src/news.cpp`, `src/news_card.cpp`: feed e pagina delle notizie; `src/weather.cpp`, `src/weather_icon.cpp`: previsione meteo e relative icone
+- `src/fortune.cpp`: download e scelta della citazione; `src/news.cpp`, `src/news_card.cpp`: feed e pagina delle notizie; `src/art.cpp`: pagina Arte e algoritmi generativi; `src/weather.cpp`, `src/weather_icon.cpp`: previsione meteo e relative icone
 - `src/watermark_data.h`: icona del sito per il watermark, generata da `tools/make_watermark.py` (Pillow)
 - `src/net.cpp`, `src/wifi_setup.cpp`: WiFi e configurazione dal dispositivo
 - `src/power.cpp`: batteria e sonno; `src/storage.cpp`: memoria NVS

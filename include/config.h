@@ -95,3 +95,8 @@
 #define NEWS_URL "https://www.ansa.it/sito/ansait_rss.xml"
 #define NEWS_REFRESH_MIN 60
 #define NEWS_PAGE_TIMEOUT_MIN 5
+
+// ---------- Arte ----------
+// Terza pagina, a tutto schermo: una composizione generativa che resta sulla pagina
+// (non torna alla Home) e viene rigenerata ogni ART_REFRESH_MIN minuti.
+#define ART_REFRESH_MIN 15

@@ -19,6 +19,7 @@ void render(bool full) {
   ensureAllFonts();
   canvas.fillCanvas(0);
   if (currentPage == PAGE_NEWS) drawNewsPanel();
+  else if (currentPage == PAGE_ART) drawArtPanel();
   else drawClockPanel();
   drawnDay = currentDay();
   drawnPage = currentPage;
@@ -36,6 +37,8 @@ void renderBatteryEmpty() {
 }
 
 void renderHeader(bool full) {
+  // la pagina Arte e' a tutto schermo: niente barra da aggiornare, l'immagine resta
+  if (currentPage == PAGE_ART && drawnPage == PAGE_ART) return;
   // cambio di giorno o di pagina (o schermo mai disegnato): il resto va rifatto
   if (drawnDay != currentDay() || drawnPage != currentPage) {
     render(full);
