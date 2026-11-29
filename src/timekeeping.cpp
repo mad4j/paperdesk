@@ -6,7 +6,6 @@
 
 // Lo stato che deve sopravvivere al deep sleep sta in memoria RTC; i minuti alla
 // prossima sincronizzazione sono contati con l'RTC perche' millis() ripartirebbe da zero.
-bool syncing = false;
 RTC_DATA_ATTR bool lastSyncOk = true;
 RTC_DATA_ATTR int32_t minutesToSync = 0;
 

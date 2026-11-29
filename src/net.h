@@ -8,6 +8,10 @@ extern String wifiPass;
 extern bool wifiLinked;  // radio WiFi collegata alla rete (solo durante sincronizzazione e download)
 extern int wifiLastRssi; // segnale (dBm) dell'ultima connessione riuscita; 0 = mai collegato
 
+// Dato che si sta scaricando (icona di sincronizzazione nella barra in alto).
+enum SyncTask { SYNC_NONE, SYNC_CLOCK, SYNC_WEATHER, SYNC_NEWS, SYNC_QUOTE, SYNC_PHOTO };
+extern SyncTask syncTask;
+
 void loadWifi();
 
 // Collega il WiFi alla rete salvata; false se non ci riesce entro `timeoutMs`.

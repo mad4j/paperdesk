@@ -3,7 +3,6 @@
 #include <M5EPD.h>
 #include <time.h>
 
-extern bool syncing;       // sincronizzazione NTP in corso
 extern bool lastSyncOk;    // esito dell'ultima sincronizzazione
 extern int32_t minutesToSync;  // minuti mancanti alla prossima sincronizzazione
 

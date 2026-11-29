@@ -307,7 +307,8 @@ bool photoRefresh() {
       if (havePhoto && url == prefs.getString("purl", "")) {
         ok = true;  // e' sempre quella: nessun download
       } else {
-        renderHeader();  // l'icona WiFi scura per tutta la durata (lunga) del download
+        syncTask = SYNC_PHOTO;
+        renderHeader();  // l'icona della foto per tutta la durata (lunga) del download
         if (downloadPhoto(url, portrait)) {
           prefs.putString("purl", url);
           prefs.putString("ptitle", title.length() > 0 ? cleanTitle(title) : String("Foto del giorno"));

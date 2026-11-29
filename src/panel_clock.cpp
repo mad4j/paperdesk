@@ -50,17 +50,74 @@ static void drawWifiGlyph(int cx, int cy, uint8_t color, bool off) {
   }
 }
 
+// Segno di spunta in un cerchio, centrato in (cx, cy): tutto sincronizzato.
+static void drawCheckGlyph(int cx, int cy, uint8_t color) {
+  canvas.fillCircle(cx, cy, 16, color);
+  canvas.fillCircle(cx, cy, 12, C_PANEL);
+  canvas.drawLine(cx - 8, cy + 1, cx - 3, cy + 7, 3, color);
+  canvas.drawLine(cx - 3, cy + 7, cx + 8, cy - 6, 3, color);
+}
+
+// Nuvola: previsione meteo.
+static void drawCloudGlyph(int cx, int cy, uint8_t color) {
+  canvas.fillCircle(cx - 10, cy + 4, 8, color);
+  canvas.fillCircle(cx - 1, cy - 4, 11, color);
+  canvas.fillCircle(cx + 10, cy + 3, 9, color);
+  canvas.fillRect(cx - 10, cy + 4, 21, 8, color);
+}
+
+// Giornale: notizie.
+static void drawNewsGlyph(int cx, int cy, uint8_t color) {
+  canvas.fillRoundRect(cx - 17, cy - 15, 34, 30, 3, color);
+  canvas.fillRect(cx - 14, cy - 12, 28, 24, C_PANEL);
+  canvas.fillRect(cx - 11, cy - 9, 10, 9, color);  // titolo/foto
+  for (int i = 0; i < 3; i++) canvas.fillRect(cx + 3, cy - 9 + i * 5, 9, 2, color);
+  canvas.fillRect(cx - 11, cy + 4, 23, 2, color);
+  canvas.fillRect(cx - 11, cy + 8, 23, 2, color);
+}
+
+// Fumetto con le virgolette: citazione del giorno.
+static void drawQuoteGlyph(int cx, int cy, uint8_t color) {
+  canvas.fillRoundRect(cx - 17, cy - 15, 34, 26, 7, color);
+  canvas.fillTriangle(cx - 9, cy + 8, cx - 1, cy + 8, cx - 11, cy + 17, color);
+  for (int i = 0; i < 2; i++) {
+    const int qx = cx - 7 + i * 12;
+    canvas.fillCircle(qx, cy - 5, 4, C_PANEL);
+    canvas.fillTriangle(qx - 4, cy - 5, qx + 4, cy - 5, qx - 4, cy + 3, C_PANEL);
+  }
+}
+
+// Cornice con sole e montagne: foto del giorno.
+static void drawPhotoGlyph(int cx, int cy, uint8_t color) {
+  canvas.fillRoundRect(cx - 18, cy - 14, 36, 28, 3, color);
+  canvas.fillRect(cx - 15, cy - 11, 30, 22, C_PANEL);
+  canvas.fillCircle(cx + 8, cy - 4, 3, color);
+  canvas.fillTriangle(cx - 13, cy + 10, cx - 4, cy - 3, cx + 5, cy + 10, color);
+  canvas.fillTriangle(cx, cy + 10, cx + 7, cy + 2, cx + 14, cy + 10, color);
+}
+
 // Icone di stato sotto la batteria: Wi-Fi a sinistra (scuro mentre e' collegato,
-// chiaro e barrato se non configurato o se l'ultima sincronizzazione e' fallita) e
-// orologio a destra (scuro mentre l'ora si sincronizza, chiaro altrimenti), che diventa
+// chiaro e barrato se non configurato o se l'ultima sincronizzazione e' fallita) e a
+// destra l'icona di sincronizzazione: mentre si scarica un dato mostra quale (orologio,
+// meteo, notizie, citazione, foto); a riposo un segno di spunta se e' tutto sincronizzato,
 // un triangolo di avviso se la sincronizzazione non e' riuscita e i dati sono obsoleti.
 // `cx` e' il centro del pannello.
 static void drawStatusIcons(int cx) {
   bool off = wifiSsid.length() == 0 || !lastSyncOk;
   uint8_t wifiColor = wifiLinked ? C_TEXT : (off ? C_BAR_PREV : C_TEXT_SOFT);
   drawWifiGlyph(cx - 22, 98, wifiColor, off && !wifiLinked);
-  if (off && !syncing) drawWarningGlyph(cx + 22, 86, C_TEXT);
-  else drawClockGlyph(cx + 22, 86, syncing ? C_TEXT : C_BAR_PREV);
+
+  const int ix = cx + 22, iy = 86;
+  switch (syncTask) {
+    case SYNC_CLOCK: drawClockGlyph(ix, iy, C_TEXT); break;
+    case SYNC_WEATHER: drawCloudGlyph(ix, iy, C_TEXT); break;
+    case SYNC_NEWS: drawNewsGlyph(ix, iy, C_TEXT); break;
+    case SYNC_QUOTE: drawQuoteGlyph(ix, iy, C_TEXT); break;
+    case SYNC_PHOTO: drawPhotoGlyph(ix, iy, C_TEXT); break;
+    default:
+      if (off) drawWarningGlyph(ix, iy, C_TEXT);
+      else drawCheckGlyph(ix, iy, C_TEXT_SOFT);
+  }
 }
 
 // Batteria: icona compatta con il livello di carica (e il fulmine al centro quando

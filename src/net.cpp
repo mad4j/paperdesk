@@ -7,6 +7,7 @@ String wifiSsid;
 String wifiPass;
 bool wifiLinked = false;
 RTC_DATA_ATTR int wifiLastRssi = 0;
+SyncTask syncTask = SYNC_NONE;
 
 // Sessione in corso (profondita' > 0) e suo esito.
 static int sessionDepth = 0;

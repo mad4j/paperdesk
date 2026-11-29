@@ -65,9 +65,11 @@
 // riprova subito alla massima. Valori: WIFI_POWER_19_5dBm ... WIFI_POWER_2dBm.
 #define WIFI_TX_POWER WIFI_POWER_13dBm
 
-// 1 = durante la sincronizzazione dell'ora si aggiorna lo schermo per mostrare le icone di
-// stato (ogni aggiornamento costa corrente). 0 = si aggiorna una sola volta alla fine.
-#define SHOW_SYNC_PROGRESS 0
+// 1 = durante la sincronizzazione si aggiorna la barra in alto per mostrare quale dato si
+// sta scaricando (orologio, meteo, notizie, citazione, foto): un aggiornamento dello schermo
+// per ogni dato (ognuno costa corrente). 0 = si aggiorna una sola volta alla fine (fa
+// eccezione la foto, il cui download e' lungo).
+#define SHOW_SYNC_PROGRESS 1
 
 // Quando il WiFi si accende per un aggiornamento, si aggiornano nella stessa connessione
 // anche orologio, meteo e notizie che scadrebbero entro questi minuti.

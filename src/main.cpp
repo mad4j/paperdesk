@@ -57,6 +57,18 @@ static void pullForward(int32_t& minutes) {
   if (minutes > 0 && minutes <= NET_BATCH_MIN) minutes = 0;
 }
 
+// Mostra nella barra in alto quale dato si sta scaricando (se SHOW_SYNC_PROGRESS: costa un
+// aggiornamento dello schermo per ogni dato).
+static bool beginSync(SyncTask task) {
+  syncTask = task;
+#if SHOW_SYNC_PROGRESS
+  renderHeader();
+  return true;
+#else
+  return false;
+#endif
+}
+
 // Esegue in un'unica connessione WiFi tutto cio' che e' scaduto (orologio, citazione,
 // meteo, notizie, foto) e ridisegna una sola volta alla fine. Quando la rete serve, si
 // aggiornano insieme anche orologio, meteo e notizie che scadono entro NET_BATCH_MIN
@@ -85,25 +97,31 @@ static bool networkTasks() {
   {
     WifiSession session(needNetwork);
     if (doSync) {
-      syncing = true;
-#if SHOW_SYNC_PROGRESS
-      renderHeader();
-#endif
+      if (beginSync(SYNC_CLOCK)) header = true;
       bool ok = syncTimeNtp();
-      syncing = false;
       scheduleSync(ok);
       header = true;  // cambiano l'ora e l'icona di stato del WiFi
     }
     // dopo la sincronizzazione l'orario potrebbe essere cambiato: si rivaluta
-    if (fortuneDue()) full = fortuneRefresh();
-    if (weatherDue() && weatherRefresh()) header = true;
+    if (fortuneDue()) {
+      if (fortuneNeedsNetwork() && beginSync(SYNC_QUOTE)) header = true;
+      full = fortuneRefresh();
+    }
+    if (weatherDue()) {
+      if (beginSync(SYNC_WEATHER)) header = true;
+      if (weatherRefresh()) header = true;
+    }
     // le notizie si ridisegnano solo se e' aperta la loro pagina
-    if (newsDue() && newsRefresh() && currentPage == PAGE_NEWS) full = true;
+    if (newsDue()) {
+      if (beginSync(SYNC_NEWS)) header = true;
+      if (newsRefresh() && currentPage == PAGE_NEWS) full = true;
+    }
     if (photoDue()) {
       bool changed = photoRefresh();
       if (currentPage == PAGE_PHOTO) photoChanged = changed;
-      else header = true;  // l'icona WiFi torna chiara dopo il download
+      else header = true;  // l'icona di sincronizzazione torna a riposo dopo il download
     }
+    syncTask = SYNC_NONE;
   }
 
   // la foto ha una pagina a tutto schermo: si ridisegna solo per la nuova foto
@@ -256,7 +274,7 @@ void setup() {
   }
 
   // schermata subito visibile con l'icona di sincronizzazione attiva
-  syncing = wifiSsid.length() > 0;
+  syncTask = wifiSsid.length() > 0 ? SYNC_CLOCK : SYNC_NONE;
   currentPage = PAGE_HOME;  // dopo un riavvio completo si parte dalla Home
   render(true);
   minutesToFortune = 0;
@@ -266,7 +284,7 @@ void setup() {
     // ora, citazione, meteo e notizie in un'unica connessione
     WifiSession session(wifiSsid.length() > 0);
     bool synced = ensureTime();
-    syncing = false;
+    syncTask = SYNC_NONE;
     scheduleSync(synced);
     if (fortuneDue()) fortuneRefresh();
     if (weatherDue()) weatherRefresh();
