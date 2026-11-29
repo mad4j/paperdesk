@@ -47,8 +47,12 @@ void renderBatteryEmpty() {
 }
 
 void renderHeader(bool full) {
-  // le pagine Arte e Calendario sono a tutto schermo: niente barra da aggiornare, l'immagine resta
-  if ((currentPage == PAGE_ART || currentPage == PAGE_CALENDAR) && drawnPage == currentPage) return;
+  // le pagine Arte e Calendario sono a tutto schermo: niente barra da aggiornare, l'immagine
+  // resta. Il calendario annuale si ridisegna solo al cambio di giorno (giorno cerchiato)
+  if ((currentPage == PAGE_ART || currentPage == PAGE_CALENDAR) && drawnPage == currentPage) {
+    if (currentPage == PAGE_CALENDAR && drawnDay != currentDay()) render(true);
+    return;
+  }
   // cambio di giorno o di pagina (o schermo mai disegnato): il resto va rifatto
   if (drawnDay != currentDay() || drawnPage != currentPage) {
     render(full);
