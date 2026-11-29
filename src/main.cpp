@@ -52,21 +52,38 @@ static void goToPage(int page) {
 //  Azioni
 // =====================================================================
 
+// Anticipa un timer (minuti al prossimo aggiornamento) che scade a breve.
+static void pullForward(int32_t& minutes) {
+  if (minutes > 0 && minutes <= NET_BATCH_MIN) minutes = 0;
+}
+
 // Esegue in un'unica connessione WiFi tutto cio' che e' scaduto (orologio, citazione,
-// meteo) e ridisegna una sola volta alla fine. La citazione si sceglie senza rete quando
-// la copia locale del database e' valida. Restituisce true se ha ridisegnato lo schermo.
+// meteo, notizie, foto) e ridisegna una sola volta alla fine. Quando la rete serve, si
+// aggiornano insieme anche orologio, meteo e notizie che scadono entro NET_BATCH_MIN
+// minuti, cosi' il WiFi non si riaccende subito dopo. La citazione si sceglie senza rete
+// quando la copia locale del database e' valida. Restituisce true se ha ridisegnato lo
+// schermo.
 static bool networkTasks() {
   bool doSync = syncDue();
   bool doWeather = weatherDue();
   bool doFortune = fortuneDue();
   bool doNews = newsDue();
   bool doPhoto = photoDue();
+  bool needNetwork = doSync || doWeather || doNews || doPhoto ||
+                     (doFortune && fortuneNeedsNetwork());
+  if (needNetwork) {
+    pullForward(minutesToSync);
+    pullForward(minutesToWeather);
+    pullForward(minutesToNews);
+    doSync = syncDue();
+    doWeather = weatherDue();
+    doNews = newsDue();
+  }
   if (!doSync && !doWeather && !doFortune && !doNews && !doPhoto) return false;
 
   bool full = false, header = false, photoChanged = false;
   {
-    WifiSession session(doSync || doWeather || doNews || doPhoto ||
-                        (doFortune && fortuneNeedsNetwork()));
+    WifiSession session(needNetwork);
     if (doSync) {
       syncing = true;
 #if SHOW_SYNC_PROGRESS

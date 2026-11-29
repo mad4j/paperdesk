@@ -69,6 +69,10 @@
 // stato (ogni aggiornamento costa corrente). 0 = si aggiorna una sola volta alla fine.
 #define SHOW_SYNC_PROGRESS 0
 
+// Quando il WiFi si accende per un aggiornamento, si aggiornano nella stessa connessione
+// anche orologio, meteo e notizie che scadrebbero entro questi minuti.
+#define NET_BATCH_MIN 30
+
 // ---------- Fortune ----------
 // Citazione del giorno. L'indirizzo e' il database delle citazioni del sito
 // https://mad4j.github.io/fortune-js/; la scelta del giorno usa lo stesso algoritmo
@@ -86,7 +90,7 @@
 // aggiorna ogni WEATHER_REFRESH_HOURS ore e comunque a mezzanotte.
 #define WEATHER_LAT 41.9028
 #define WEATHER_LON 12.4964
-#define WEATHER_REFRESH_HOURS 12
+#define WEATHER_REFRESH_HOURS 1
 
 // ---------- Notizie ----------
 // Seconda pagina, raggiungibile con la ghiera laterale (G37 / G39): i titoli di un feed
