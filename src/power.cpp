@@ -45,6 +45,10 @@ int batteryPct() {
   return pctFromMv(batteryMv());
 }
 
+int batteryMillivolts() {
+  return batteryMv();
+}
+
 // Lo stato che deve sopravvivere al deep sleep sta in memoria RTC (RTC_DATA_ATTR);
 // senza deep sleep e' semplice RAM.
 RTC_DATA_ATTR bool charging = false;
@@ -105,8 +109,8 @@ static bool isNight(int hour) {
 }
 
 int refreshEveryMin(const rtc_time_t& t) {
-  // su Notizie e Arte si aggiorna ogni minuto: il ritorno automatico non deve ritardare
-  if (currentPage == PAGE_NEWS || currentPage == PAGE_ART) return 1;
+  // su Notizie, Arte e Stato si aggiorna ogni minuto: il ritorno automatico non deve ritardare
+  if (isTimedPage(currentPage)) return 1;
   int every = 1;
   if (lowBattery) every = max(every, (int)LOW_BATTERY_REFRESH_MIN);
   if (isNight(t.hour)) every = max(every, (int)NIGHT_REFRESH_MIN);

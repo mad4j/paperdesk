@@ -106,3 +106,11 @@
 // dell'anno prima e gennaio dell'anno dopo (attenuati). Non si aggiorna e non torna alla
 // Home. 1 = si legge ruotando il dispositivo in senso orario; 0 = in senso antiorario.
 #define CALENDAR_ROTATE_CW 1
+
+// ---------- Foto del giorno ----------
+// Pagina a tutto schermo con la foto del giorno di National Geographic (dalla pagina
+// PHOTO_URL si legge l'immagine di anteprima), ridotta a 16 grigi e salvata in flash.
+// Si scarica al primo avvio e poi una volta al giorno, dopo le PHOTO_UPDATE_HOUR (ora
+// locale: il sito pubblica la nuova foto nel pomeriggio italiano). Non torna alla Home.
+#define PHOTO_URL "https://www.nationalgeographic.com/photo-of-the-day"
+#define PHOTO_UPDATE_HOUR 14

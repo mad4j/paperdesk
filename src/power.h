@@ -4,6 +4,9 @@
 
 int batteryPct();
 
+// Tensione della batteria in mV (media di piu' letture).
+int batteryMillivolts();
+
 extern bool charging;
 extern bool lowBattery;  // batteria scarica e non in carica: modalita' risparmio
 

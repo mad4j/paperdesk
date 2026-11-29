@@ -1,6 +1,6 @@
 # PaperDesk per M5Paper
 
-Mini stazione da scrivania per il tuo M5Paper (e-ink 4.7"). Un'unica schermata con una barra di stato in alto, il calendario e la citazione del giorno.
+Mini stazione da scrivania per il tuo M5Paper (e-ink 4.7"). Un'unica schermata con una barra di stato in alto, il calendario e la citazione del giorno, più le pagine Notizie, Foto del giorno, Arte, Calendario annuale e Stato.
 
 ## Schermata
 
@@ -20,7 +20,7 @@ La citazione del giorno della pagina <https://mad4j.github.io/fortune-js/>, con 
 Grafica in toni di grigio, con riquadri dai bordi arrotondati.
 
 ### Pagine e notizie
-Con la ghiera laterale si cambia pagina: **G37** va alla pagina precedente, **G39** alla successiva (Home → Notizie → Arte → Calendario → Home). Anche dal deep sleep: il tasto sveglia il dispositivo e cambia subito pagina (con un refresh completo dello schermo). La barra in alto resta uguale nelle pagine Home e Notizie.
+Con la ghiera laterale si cambia pagina: **G37** va alla pagina precedente, **G39** alla successiva (Home → Notizie → Foto → Arte → Calendario → Stato → Home). Anche dal deep sleep: il tasto sveglia il dispositivo e cambia subito pagina (con un refresh completo dello schermo). La barra in alto resta uguale nelle pagine Home, Notizie e Stato.
 
 La pagina **Notizie** mostra i titoli dell'ultimo feed RSS (di default [ANSA](https://www.ansa.it/sito/ansait_rss.xml), cambiabile con `NEWS_URL`), con l'ora dell'ultimo aggiornamento. Il feed si scarica ogni `NEWS_REFRESH_MIN` minuti (60) nella stessa connessione WiFi di ora, meteo e citazione, anche se la pagina non è aperta, ma non mentre è aperta una pagina a tutto schermo (Arte, Calendario): lì il WiFi non si accende per le notizie e lo scarico slitta al ritorno su Home o Notizie; se il download fallisce si riprova dopo 15 minuti. I titoli restano salvati in memoria e si leggono anche senza rete. Dopo `NEWS_PAGE_TIMEOUT_MIN` minuti dall'ultima pressione della ghiera si torna da soli alla Home. Sulla pagina Notizie lo schermo si aggiorna ogni minuto, anche di notte o con la batteria scarica, per rispettare il ritorno alla Home.
 
@@ -28,12 +28,16 @@ La pagina **Arte** mostra una composizione di arte generativa a tutto schermo, s
 
 La pagina **Calendario** mostra l'intero anno a tutto schermo, in **verticale** (il dispositivo si legge ruotato: `CALENDAR_ROTATE_CW` sceglie il verso). I mesi sono in una griglia 3 × 5: nella prima casella l'anno, poi dicembre dell'anno prima e gennaio dell'anno dopo (attenuati, con il bordo chiaro) e i dodici mesi dell'anno. Il giorno di oggi è cerchiato e le festività italiane hanno lo sfondo grigio. Non si aggiorna e non torna alla Home: resta com'è finché non si cambia pagina con la ghiera (il giorno cerchiato e le festività si aggiornano a mezzanotte, con un solo refresh completo, e quando si rientra nella pagina).
 
+La pagina **Foto** mostra a tutto schermo la [foto del giorno di National Geographic](https://www.nationalgeographic.com/photo-of-the-day), con il titolo e la fonte in una piccola etichetta in basso a sinistra, sopra l'immagine. **L'orientamento segue la foto**: le foto orizzontali si vedono a schermo orizzontale (960 × 540 al massimo), quelle verticali ruotando il dispositivo, come il calendario annuale (540 × 960 al massimo, verso scelto da `CALENDAR_ROTATE_CW`). Dalla pagina del sito si leggono l'indirizzo dell'immagine e il titolo; le proporzioni non sono dichiarate in modo affidabile, quindi si scarica prima una miniatura da 64 px per capire se la foto è verticale, poi l'immagine nella misura giusta, già ridimensionata dalla CDN con le proporzioni originali. È un JPEG progressivo, quindi si decodifica con [stb_image](https://github.com/nothings/stb) (`src/stb_image.h`, pubblico dominio), si stira il contrasto e la si porta a 16 grigi con dithering (Floyd-Steinberg). L'immagine resta salvata in flash (LittleFS) e il titolo in memoria: si vede anche senza rete e dopo un riavvio. Si scarica al primo avvio e poi una volta al giorno dopo le `PHOTO_UPDATE_HOUR` (14, ora locale), nella stessa connessione WiFi delle altre attività; come per le notizie, il download slitta se è aperta la pagina Arte o Calendario, mentre se è aperta la pagina Foto la nuova immagine compare da sola. Se il download fallisce si riprova dopo un'ora. Non si aggiorna e non torna alla Home.
+
+La pagina **Stato** affianca alla barra in alto due colonne con lo stato del dispositivo: batteria (percentuale e tensione), alimentazione (in carica, a batteria o risparmio), rete WiFi e potenza del segnale dell'ultima connessione, memoria libera (heap e PSRAM), modalità di sonno, esito e prossimo aggiornamento di orologio, meteo e notizie, stato di citazione e foto, ogni quanti minuti si aggiorna lo schermo e la data di compilazione del firmware. Si ridisegna ogni minuto e dopo `NEWS_PAGE_TIMEOUT_MIN` minuti torna alla Home.
+
 ## Struttura del codice
 - `src/main.cpp`: avvio, ciclo principale, gestione dei tasti
 - `src/ui.cpp`, `src/panel_clock.cpp`: schermata e barra in alto; `src/calendar.cpp`: calendario del mese, calendario annuale e festività; `src/fortune_card.cpp`: riquadro della citazione
 - `src/display.cpp`: canvas, font, primitive di disegno
 - `src/sensor.cpp`: sensore; `src/history.cpp`: storico e grafico; `src/timekeeping.cpp`: RTC e NTP
-- `src/fortune.cpp`: download e scelta della citazione; `src/news.cpp`, `src/news_card.cpp`: feed e pagina delle notizie; `src/art.cpp`: pagina Arte e algoritmi generativi; `src/weather.cpp`, `src/weather_icon.cpp`: previsione meteo e relative icone
+- `src/fortune.cpp`: download e scelta della citazione; `src/news.cpp`, `src/news_card.cpp`: feed e pagina delle notizie; `src/art.cpp`: pagina Arte e algoritmi generativi; `src/photo.cpp`: foto del giorno (download, decodifica con `src/stb_image.h`, dithering, salvataggio e pagina Foto); `src/status_card.cpp`: pagina Stato; `src/psram_sink.h`: raccolta in PSRAM delle risposte HTTP; `src/weather.cpp`, `src/weather_icon.cpp`: previsione meteo e relative icone
 - `src/watermark_data.h`: icona del sito per il watermark, generata da `tools/make_watermark.py` (Pillow)
 - `src/net.cpp`, `src/wifi_setup.cpp`: WiFi e configurazione dal dispositivo
 - `src/power.cpp`: batteria e sonno; `src/storage.cpp`: memoria NVS
@@ -63,7 +67,8 @@ Installa il pacchetto schede **M5Stack** e la libreria **M5EPD**, scegli la sche
 - Il database delle citazioni è tenuto in flash (LittleFS): la citazione del giorno si sceglie senza rete e il sito si ricontrolla (con ETag) ogni `FORTUNE_REVALIDATE_DAYS` giorni.
 - Il timer di risveglio del deep sleep viene calibrato da solo, per non restare svegli ad aspettare il cambio di minuto.
 - `WEATHER_LAT` / `WEATHER_LON`: coordinate di riserva per il meteo (default Roma), usate finché la geolocalizzazione da IP non riesce; `WEATHER_REFRESH_HOURS`: ogni quante ore aggiornare la previsione (default 12, la previsione è quella del giorno). `FORTUNE_URL`: database delle citazioni.
-- `NEWS_URL` / `NEWS_REFRESH_MIN` / `NEWS_PAGE_TIMEOUT_MIN`: feed RSS (UTF-8) della pagina Notizie, ogni quanti minuti scaricarlo e dopo quanti minuti la pagina torna alla Home.
+- `NEWS_URL` / `NEWS_REFRESH_MIN` / `NEWS_PAGE_TIMEOUT_MIN`: feed RSS (UTF-8) della pagina Notizie, ogni quanti minuti scaricarlo e dopo quanti minuti le pagine Notizie e Stato tornano alla Home.
+- `PHOTO_URL` / `PHOTO_UPDATE_HOUR`: pagina da cui si ricava la foto del giorno e ora locale dopo la quale si cerca quella nuova.
 
 ## Calibrazione della batteria
 La percentuale è un'approssimazione: i valori di `BATTERY_CURVE` sono tipici, non misurati sul tuo esemplare. Se non ti convince (per esempio mostra 100% troppo a lungo o si spegne con carica residua):

@@ -6,6 +6,7 @@
 String wifiSsid;
 String wifiPass;
 bool wifiLinked = false;
+RTC_DATA_ATTR int wifiLastRssi = 0;
 
 // Sessione in corso (profondita' > 0) e suo esito.
 static int sessionDepth = 0;
@@ -48,6 +49,7 @@ static bool connectNow(uint32_t timeoutMs) {
   }
 
   if (ok) {
+    wifiLastRssi = WiFi.RSSI();
     const uint8_t* now = WiFi.BSSID();
     if (!cached || channel != WiFi.channel() || memcmp(now, bssid, sizeof(bssid)) != 0) {
       prefs.putInt("wch", WiFi.channel());

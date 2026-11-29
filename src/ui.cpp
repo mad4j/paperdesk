@@ -1,6 +1,7 @@
 #include "ui.h"
 #include <M5EPD.h>
 #include "display.h"
+#include "photo.h"
 
 // Giorno (aaaammgg) e pagina disegnati l'ultima volta. Il canvas non sopravvive al deep
 // sleep, ma lo schermo si': cambiando solo l'ora e i valori della barra in alto basta
@@ -17,11 +18,16 @@ static int32_t currentDay() {
 
 void render(bool full) {
   ensureAllFonts();
-  if (currentPage == PAGE_CALENDAR) {
+  if (currentPage == PAGE_CALENDAR || (currentPage == PAGE_PHOTO && photoIsPortrait())) {
     // a tutto schermo e in verticale: il canvas verticale e' bianco (appena creato)
     if (beginPortrait()) {
-      drawYearCalendar();
+      if (currentPage == PAGE_PHOTO) drawPhotoPanel(true);
+      else drawYearCalendar();
       endPortrait(full);
+    } else if (currentPage == PAGE_PHOTO) {
+      canvas.fillCanvas(0);  // senza memoria per il canvas verticale: solo il titolo
+      drawPhotoPanel();
+      pushScreen(full);
     }
     drawnDay = currentDay();
     drawnPage = currentPage;
@@ -29,7 +35,9 @@ void render(bool full) {
   }
   canvas.fillCanvas(0);
   if (currentPage == PAGE_NEWS) drawNewsPanel();
+  else if (currentPage == PAGE_PHOTO) drawPhotoPanel();
   else if (currentPage == PAGE_ART) drawArtPanel();
+  else if (currentPage == PAGE_STATUS) drawStatusPanel();
   else drawClockPanel();
   drawnDay = currentDay();
   drawnPage = currentPage;
@@ -47,9 +55,15 @@ void renderBatteryEmpty() {
 }
 
 void renderHeader(bool full) {
-  // le pagine Arte e Calendario sono a tutto schermo: niente barra da aggiornare, l'immagine
-  // resta. Il calendario annuale si ridisegna solo al cambio di giorno (giorno cerchiato)
-  if ((currentPage == PAGE_ART || currentPage == PAGE_CALENDAR) && drawnPage == currentPage) {
+  // lo Stato mostra i valori che cambiano di minuto in minuto: si ridisegna tutta la pagina
+  if (currentPage == PAGE_STATUS && drawnPage == currentPage) {
+    render(full);
+    return;
+  }
+  // le pagine Arte, Foto e Calendario sono a tutto schermo: niente barra da aggiornare,
+  // l'immagine resta. Il calendario annuale si ridisegna solo al cambio di giorno (giorno
+  // cerchiato)
+  if (isStaticFullScreenPage(currentPage) && drawnPage == currentPage) {
     if (currentPage == PAGE_CALENDAR && drawnDay != currentDay()) render(true);
     return;
   }

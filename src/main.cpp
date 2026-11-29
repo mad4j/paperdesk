@@ -9,6 +9,7 @@
 #include "history.h"
 #include "net.h"
 #include "news.h"
+#include "photo.h"
 #include "power.h"
 #include "sensor.h"
 #include "storage.h"
@@ -40,7 +41,7 @@ static bool pageKeyUsed = false;
 static void goToPage(int page) {
   currentPage = page;
   if (page == PAGE_ART) artNext();  // a ogni visita una composizione diversa
-  if (page == PAGE_NEWS || page == PAGE_ART) {  // Home e Calendario restano senza scadenza
+  if (isTimedPage(page)) {  // Home, Foto e Calendario restano senza scadenza
     int minutes = page == PAGE_ART ? ART_REFRESH_MIN : NEWS_PAGE_TIMEOUT_MIN;
     pageDeadline = rtcSeconds() + minutes * 60;
   }
@@ -59,11 +60,13 @@ static bool networkTasks() {
   bool doWeather = weatherDue();
   bool doFortune = fortuneDue();
   bool doNews = newsDue();
-  if (!doSync && !doWeather && !doFortune && !doNews) return false;
+  bool doPhoto = photoDue();
+  if (!doSync && !doWeather && !doFortune && !doNews && !doPhoto) return false;
 
-  bool full = false, header = false;
+  bool full = false, header = false, photoChanged = false;
   {
-    WifiSession session(doSync || doWeather || doNews || (doFortune && fortuneNeedsNetwork()));
+    WifiSession session(doSync || doWeather || doNews || doPhoto ||
+                        (doFortune && fortuneNeedsNetwork()));
     if (doSync) {
       syncing = true;
 #if SHOW_SYNC_PROGRESS
@@ -79,8 +82,14 @@ static bool networkTasks() {
     if (weatherDue() && weatherRefresh()) header = true;
     // le notizie si ridisegnano solo se e' aperta la loro pagina
     if (newsDue() && newsRefresh() && currentPage == PAGE_NEWS) full = true;
+    if (photoDue() && photoRefresh() && currentPage == PAGE_PHOTO) photoChanged = true;
   }
 
+  // la foto ha una pagina a tutto schermo: si ridisegna solo per la nuova foto
+  if (currentPage == PAGE_PHOTO) {
+    if (photoChanged) render(true);
+    return photoChanged;
+  }
   // le pagine Arte e Calendario non mostrano nulla di cio' che si e' aggiornato: non si ridisegnano
   if (currentPage == PAGE_ART || currentPage == PAGE_CALENDAR) return false;
   if (full) render(false);
@@ -97,6 +106,7 @@ static void openWifiSetup() {
     minutesToSync = 0;
     minutesToFortune = 0;
     minutesToNews = 0;
+    minutesToPhoto = 0;
     weatherLocationChanged();
     networkTasks();
   }
@@ -111,6 +121,7 @@ static void minuteTick(const rtc_time_t& t) {
   if (minutesToFortune > -1000) minutesToFortune -= elapsed;
   if (minutesToWeather > -1000) minutesToWeather -= elapsed;
   if (minutesToNews > -1000) minutesToNews -= elapsed;
+  if (minutesToPhoto > -1000) minutesToPhoto -= elapsed;
 
   readSensor();
   historySample();
@@ -121,11 +132,10 @@ static void minuteTick(const rtc_time_t& t) {
     render(true);  // ancora acceso (USB): si riprende normalmente
   }
 
-  // tempo scaduto: dalle notizie si torna alla Home, l'arte si rigenera; il calendario
-  // annuale non ha scadenza
+  // tempo scaduto: da Notizie e Stato si torna alla Home, l'arte si rigenera; foto e
+  // calendario annuale non hanno scadenza
   bool redrawn = false;
-  if ((currentPage == PAGE_NEWS || currentPage == PAGE_ART) &&
-      (int32_t)(rtcSeconds() - pageDeadline) >= 0) {
+  if (isTimedPage(currentPage) && (int32_t)(rtcSeconds() - pageDeadline) >= 0) {
     redrawn = true;
     goToPage(currentPage == PAGE_ART ? PAGE_ART : PAGE_HOME);
   }
@@ -214,6 +224,7 @@ void setup() {
   historyInit();
   fortuneInit();
   weatherInit();
+  photoInit();
   readSensor();
   updateCharging();
 
@@ -239,6 +250,7 @@ void setup() {
     if (fortuneDue()) fortuneRefresh();
     if (weatherDue()) weatherRefresh();
     if (newsDue()) newsRefresh();
+    if (photoDue()) photoRefresh();
   }
 
   rtc_time_t t;

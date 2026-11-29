@@ -19,3 +19,6 @@ const String& newsTitle(int i);
 
 // Ora (minuti dalla mezzanotte) dell'ultimo aggiornamento riuscito; -1 se mai riuscito.
 int newsUpdatedMinute();
+
+// Testo con le entita' XML/HTML sostituite (nominali e numeriche) e gli spazi raccolti.
+String decodeText(const String& in);

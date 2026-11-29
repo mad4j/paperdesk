@@ -6,6 +6,7 @@
 extern String wifiSsid;
 extern String wifiPass;
 extern bool wifiLinked;  // collegato alla rete (solo durante sincronizzazione e download)
+extern int wifiLastRssi; // segnale (dBm) dell'ultima connessione riuscita; 0 = mai collegato
 
 void loadWifi();
 

@@ -49,9 +49,11 @@ int newsUpdatedMinute() {
 }
 
 bool newsDue() {
-  // sulle pagine a tutto schermo (Arte, Calendario) non si accende il WiFi per le notizie:
-  // il download slitta al ritorno su Home o Notizie
-  if (currentPage == PAGE_ART || currentPage == PAGE_CALENDAR) return false;
+  // sulle pagine a tutto schermo (Arte, Calendario, Foto) non si accende il WiFi per le
+  // notizie: il download slitta al ritorno su Home o Notizie
+  if (currentPage == PAGE_ART || currentPage == PAGE_CALENDAR || currentPage == PAGE_PHOTO) {
+    return false;
+  }
   return wifiSsid.length() > 0 && !lowBattery && rtcPlausible() && minutesToNews <= 0;
 }
 
@@ -71,7 +73,7 @@ static void appendUtf8(String& out, uint32_t cp) {
 }
 
 // Sostituisce le entita' XML/HTML piu' comuni (nominali e numeriche) e raccoglie gli spazi.
-static String decodeText(const String& in) {
+String decodeText(const String& in) {
   String out;
   out.reserve(in.length());
   for (size_t i = 0; i < in.length(); i++) {
