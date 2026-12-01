@@ -2,6 +2,7 @@
 #include <M5EPD.h>
 #include <driver/rtc_io.h>
 #include "config.h"
+#include "timekeeping.h"
 #include "ui.h"
 
 // Ghiera laterale: su = pagina precedente (G37), giu' = successiva (G39).
@@ -64,6 +65,7 @@ void updateCharging() {
   static RTC_DATA_ATTR int count = 0;
 
   int mv = batteryMv();
+  const bool wasCharging = charging;
   if (count == N) {
     int delta = mv - hist[0];
     if (delta >= BATTERY_RISE_MV) charging = true;
@@ -74,6 +76,12 @@ void updateCharging() {
     hist[count++] = mv;
   }
   if (mv >= BATTERY_CHARGING_MV) charging = true;
+  // all'inizio della ricarica il WiFi non pesa sulla batteria: si risincronizza l'orologio,
+  // al massimo una volta all'ora
+  if (charging && !wasCharging && lastSyncOk &&
+      minutesToSync <= CLOCK_SYNC_HOURS * 60 - 60) {
+    minutesToSync = 0;
+  }
   int pct = pctFromMv(mv);
   lowBattery = !charging && pct < LOW_BATTERY_PCT;
 
