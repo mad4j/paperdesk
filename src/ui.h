@@ -23,21 +23,22 @@ void renderHeader(bool full = false);
 // Parti della schermata (un file ciascuna).
 void drawHeader();
 void drawClockPanel();
+// Pagina Notizie: da disegnare sul canvas verticale (beginPortrait() in display.h).
 void drawNewsPanel();
 void drawArtPanel();
 // Foto del giorno. Con `portrait` si disegna sul canvas verticale (beginPortrait()).
 void drawPhotoPanel(bool portrait = false);
 void drawStatusPanel();
 
-// Pagine con barra in alto che tornano alla Home dopo NEWS_PAGE_TIMEOUT_MIN minuti (Arte
-// ha il suo tempo, ART_REFRESH_MIN, e si rigenera da sola).
+// Pagine che tornano alla Home dopo NEWS_PAGE_TIMEOUT_MIN minuti (Arte ha il suo tempo,
+// ART_REFRESH_MIN, e si rigenera da sola).
 inline bool isTimedPage(int page) {
-  return page == PAGE_NEWS || page == PAGE_ART || page == PAGE_STATUS;
+  return page == PAGE_ART || page == PAGE_STATUS;
 }
 
 // Pagine a tutto schermo che nessun aggiornamento periodico deve ridisegnare.
 inline bool isStaticFullScreenPage(int page) {
-  return page == PAGE_ART || page == PAGE_CALENDAR || page == PAGE_PHOTO;
+  return page == PAGE_NEWS || page == PAGE_ART || page == PAGE_CALENDAR || page == PAGE_PHOTO;
 }
 
 // Sceglie algoritmo e seme della prossima composizione della pagina Arte.
@@ -46,5 +47,4 @@ void drawCalendar(int x, int y, int w, int h);
 // Calendario annuale, da disegnare sul canvas verticale (beginPortrait() in display.h).
 void drawYearCalendar();
 void drawFortuneCard(int x, int y, int w, int h);
-void drawNewsCard(int x, int y, int w, int h);
 void drawStatusCard(int x, int y, int w, int h);

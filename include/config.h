@@ -95,12 +95,20 @@
 #define WEATHER_REFRESH_HOURS 3
 
 // ---------- Notizie ----------
-// Seconda pagina, raggiungibile con la ghiera laterale (G37 / G39): i titoli di un feed
-// RSS (UTF-8), scaricati ogni NEWS_REFRESH_MIN minuti. Dopo NEWS_PAGE_TIMEOUT_MIN minuti
-// senza usare la ghiera si torna da soli alla pagina Home.
+// Seconda pagina, raggiungibile con la ghiera laterale (G37 / G39), a tutto schermo e in
+// verticale: la parola del giorno e i titoli di un feed RSS (UTF-8), scaricati ogni
+// NEWS_REFRESH_MIN minuti. Non ha la barra in alto, resta aperta e si ridisegna solo
+// quando arrivano dati nuovi: tra un aggiornamento e l'altro il dispositivo si sveglia
+// ogni NEWS_WAKE_MIN minuti (un divisore di 60) solo per sensore e timer. Dopo
+// NEWS_PAGE_TIMEOUT_MIN minuti senza usare la ghiera la pagina Stato torna alla Home.
 #define NEWS_URL "https://www.ansa.it/sito/ansait_rss.xml"
 #define NEWS_REFRESH_MIN 180
+#define NEWS_WAKE_MIN 30
 #define NEWS_PAGE_TIMEOUT_MIN 5
+
+// Parola del giorno della pagina Notizie: si legge dalla pagina del sito (parola,
+// significato ed esempio) una volta al giorno, dopo la mezzanotte.
+#define WORD_URL "https://unaparolaalgiorno.it/"
 
 // ---------- Arte ----------
 // Terza pagina, a tutto schermo: una composizione generativa che resta sulla pagina

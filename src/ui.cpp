@@ -18,10 +18,12 @@ static int32_t currentDay() {
 
 void render(bool full) {
   ensureAllFonts();
-  if (currentPage == PAGE_CALENDAR || (currentPage == PAGE_PHOTO && photoIsPortrait())) {
+  if (currentPage == PAGE_CALENDAR || currentPage == PAGE_NEWS ||
+      (currentPage == PAGE_PHOTO && photoIsPortrait())) {
     // a tutto schermo e in verticale: il canvas verticale e' bianco (appena creato)
     if (beginPortrait()) {
       if (currentPage == PAGE_PHOTO) drawPhotoPanel(true);
+      else if (currentPage == PAGE_NEWS) drawNewsPanel();
       else drawYearCalendar();
       endPortrait(full);
     } else if (currentPage == PAGE_PHOTO) {
@@ -34,8 +36,7 @@ void render(bool full) {
     return;
   }
   canvas.fillCanvas(0);
-  if (currentPage == PAGE_NEWS) drawNewsPanel();
-  else if (currentPage == PAGE_PHOTO) drawPhotoPanel();
+  if (currentPage == PAGE_PHOTO) drawPhotoPanel();
   else if (currentPage == PAGE_ART) drawArtPanel();
   else if (currentPage == PAGE_STATUS) drawStatusPanel();
   else drawClockPanel();
@@ -60,9 +61,9 @@ void renderHeader(bool full) {
     render(full);
     return;
   }
-  // le pagine Arte, Foto e Calendario sono a tutto schermo: niente barra da aggiornare,
-  // l'immagine resta. Il calendario annuale si ridisegna solo al cambio di giorno (giorno
-  // cerchiato)
+  // le pagine Notizie, Arte, Foto e Calendario sono a tutto schermo: niente barra da
+  // aggiornare, l'immagine resta (le Notizie si ridisegnano solo con dati nuovi). Il
+  // calendario annuale si ridisegna solo al cambio di giorno (giorno cerchiato)
   if (isStaticFullScreenPage(currentPage) && drawnPage == currentPage) {
     if (currentPage == PAGE_CALENDAR && drawnDay != currentDay()) render(true);
     return;

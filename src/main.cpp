@@ -17,6 +17,7 @@
 #include "ui.h"
 #include "weather.h"
 #include "wifi_setup.h"
+#include "word.h"
 
 static RTC_DATA_ATTR int lastMinute = -1;
 
@@ -80,8 +81,9 @@ static bool networkTasks() {
   bool doWeather = weatherDue();
   bool doFortune = fortuneDue();
   bool doNews = newsDue();
+  bool doWord = wordDue();
   bool doPhoto = photoDue();
-  bool needNetwork = doSync || doWeather || doNews || doPhoto ||
+  bool needNetwork = doSync || doWeather || doNews || doWord || doPhoto ||
                      (doFortune && fortuneNeedsNetwork());
   if (needNetwork) {
     pullForward(minutesToSync);
@@ -91,9 +93,9 @@ static bool networkTasks() {
     doWeather = weatherDue();
     doNews = newsDue();
   }
-  if (!doSync && !doWeather && !doFortune && !doNews && !doPhoto) return false;
+  if (!doSync && !doWeather && !doFortune && !doNews && !doWord && !doPhoto) return false;
 
-  bool full = false, header = false, photoChanged = false;
+  bool full = false, header = false, photoChanged = false, newsChanged = false;
   {
     WifiSession session(needNetwork);
     if (doSync) {
@@ -111,10 +113,14 @@ static bool networkTasks() {
       if (beginSync(SYNC_WEATHER)) header = true;
       if (weatherRefresh()) header = true;
     }
-    // le notizie si ridisegnano solo se e' aperta la loro pagina
+    // notizie e parola del giorno si ridisegnano solo se e' aperta la loro pagina
     if (newsDue()) {
       if (beginSync(SYNC_NEWS)) header = true;
-      if (newsRefresh() && currentPage == PAGE_NEWS) full = true;
+      if (newsRefresh()) newsChanged = true;
+    }
+    if (wordDue()) {
+      if (beginSync(SYNC_NEWS)) header = true;
+      if (wordRefresh()) newsChanged = true;
     }
     if (photoDue()) {
       bool changed = photoRefresh();
@@ -128,6 +134,12 @@ static bool networkTasks() {
   if (currentPage == PAGE_PHOTO) {
     if (photoChanged) render(true);
     return photoChanged;
+  }
+  // la pagina Notizie non ha barra: si ridisegna solo per notizie o parola nuove (con un
+  // refresh completo, perche' cambia tutto il contenuto)
+  if (currentPage == PAGE_NEWS) {
+    if (newsChanged) render(true);
+    return newsChanged;
   }
   // le pagine Arte e Calendario non mostrano nulla di cio' che si e' aggiornato: non si ridisegnano
   if (currentPage == PAGE_ART || currentPage == PAGE_CALENDAR) return false;
@@ -145,6 +157,7 @@ static void openWifiSetup() {
     minutesToSync = 0;
     minutesToFortune = 0;
     minutesToNews = 0;
+    minutesToWord = 0;
     minutesToPhoto = 0;
     weatherLocationChanged();
     networkTasks();
@@ -160,6 +173,7 @@ static void minuteTick(const rtc_time_t& t) {
   if (minutesToFortune > -1000) minutesToFortune -= elapsed;
   if (minutesToWeather > -1000) minutesToWeather -= elapsed;
   if (minutesToNews > -1000) minutesToNews -= elapsed;
+  if (minutesToWord > -1000) minutesToWord -= elapsed;
   if (minutesToPhoto > -1000) minutesToPhoto -= elapsed;
 
   readSensor();
@@ -210,7 +224,9 @@ static void warmStart() {
   M5.RTC.begin();
   M5.SHT30.Begin();
   canvas.createCanvas(W, H);
-  initFonts(false);  // la barra in alto basta quasi sempre; il resto si crea in render()
+  // sulla pagina Notizie il risveglio di solito non ridisegna nulla: i font si creano solo
+  // se servono (ensureAllFonts)
+  if (currentPage != PAGE_NEWS) initFonts(false);  // la barra in alto basta quasi sempre; il resto si crea in render()
   storageBegin();
   loadWifi();
 
@@ -289,6 +305,7 @@ void setup() {
     if (fortuneDue()) fortuneRefresh();
     if (weatherDue()) weatherRefresh();
     if (newsDue()) newsRefresh();
+    if (wordDue()) wordRefresh();
     if (photoDue()) photoRefresh();
   }
 

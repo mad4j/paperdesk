@@ -117,7 +117,10 @@ static bool isNight(int hour) {
 }
 
 int refreshEveryMin(const rtc_time_t& t) {
-  // su Notizie, Arte e Stato si aggiorna ogni minuto: il ritorno automatico non deve ritardare
+  // Notizie non mostra nulla che cambi di minuto in minuto: ci si sveglia solo per
+  // sensore e timer
+  if (currentPage == PAGE_NEWS) return NEWS_WAKE_MIN;
+  // su Arte e Stato si aggiorna ogni minuto: il ritorno automatico non deve ritardare
   if (isTimedPage(currentPage)) return 1;
   int every = 1;
   if (lowBattery) every = max(every, (int)LOW_BATTERY_REFRESH_MIN);

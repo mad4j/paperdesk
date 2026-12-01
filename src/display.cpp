@@ -12,6 +12,7 @@ extern const uint8_t fontStart[] asm("_binary_fonts_Lato_Bold_ttf_start");
 extern const uint8_t fontEnd[] asm("_binary_fonts_Lato_Bold_ttf_end");
 
 static bool fontOk = false;
+static bool fontLoaded = false;
 static bool allFonts = false;
 
 // `header`: corpi usati dalla sola barra in alto, che si aggiorna ogni minuto.
@@ -35,6 +36,7 @@ static void createRenders(bool all) {
 // per il solo aggiornamento del minuto); gli altri con ensureAllFonts().
 void initFonts(bool all) {
   fontOk = canvas.loadFont(fontStart, fontEnd - fontStart) == ESP_OK;
+  fontLoaded = true;
   if (fontOk) createRenders(all);
   allFonts = all;
   // Senza font TTF si ripiega sul font a bitmap (senza antialiasing)
@@ -43,6 +45,10 @@ void initFonts(bool all) {
 
 void ensureAllFonts() {
   if (allFonts) return;
+  if (!fontLoaded) {  // risveglio senza font (pagina Notizie): ora servono
+    initFonts(true);
+    return;
+  }
   allFonts = true;
   if (!fontOk) return;
   createRenders(true);

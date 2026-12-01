@@ -148,9 +148,10 @@ void drawStatusCard(int px, int py, int pw, int ph) {
   const String news = hostOf(NEWS_URL);
   const String quote = hostOf(FORTUNE_URL);
   const String photo = hostOf(PHOTO_URL);
+  const String word = hostOf(WORD_URL);
   const Row sources[2][3] = {
       {{"Ora", ntp}, {"Meteo", weather}, {"Notizie", news}},
-      {{"Citazione", quote}, {"Foto", photo}, {"", ""}},
+      {{"Citazione", quote}, {"Foto", photo}, {"Parola", word}},
   };
   const int srcTop = top + rows * rowH + 6, srcH = 26;
   canvas.drawFastHLine(px + 20, srcTop - 3, pw - 40, C_GRID);
