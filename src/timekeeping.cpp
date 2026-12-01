@@ -57,6 +57,10 @@ bool syncTimeNtp() {
 #if SHOW_SYNC_PROGRESS
     renderHeader();  // mostra l'icona Wi-Fi attiva
 #endif
+    // l'orario di sistema sopravvive al deep sleep (e deriva): azzerarlo evita che
+    // getLocalTime() torni subito con un'ora non ancora sincronizzata
+    struct timeval zero = {0, 0};
+    settimeofday(&zero, nullptr);
     configTzTime(TZ_INFO, "pool.ntp.org", "time.google.com");
     struct tm ti;
     if (getLocalTime(&ti, 10000)) {
