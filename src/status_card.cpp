@@ -77,7 +77,9 @@ static String powerText() {
 
 static String clockText() {
   if (wifiSsid.length() == 0) return "Senza WiFi";
-  return String(lastSyncOk ? "ok, " : "errore, ") + untilText(minutesToSync);
+  String s = lastSyncOk ? "ok" : "errore";
+  if (haveSyncDelta) s += String(", delta ") + (lastSyncDeltaSec > 0 ? "+" : "") + lastSyncDeltaSec + " s";
+  return s + ", " + untilText(minutesToSync);
 }
 
 static String weatherText() {

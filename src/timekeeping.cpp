@@ -8,6 +8,8 @@
 // prossima sincronizzazione sono contati con l'RTC perche' millis() ripartirebbe da zero.
 RTC_DATA_ATTR bool lastSyncOk = true;
 RTC_DATA_ATTR int32_t minutesToSync = 0;
+RTC_DATA_ATTR int32_t lastSyncDeltaSec = 0;
+RTC_DATA_ATTR bool haveSyncDelta = false;
 
 void timekeepingInit() {
   setenv("TZ", TZ_INFO, 1);
@@ -64,6 +66,12 @@ bool syncTimeNtp() {
     configTzTime(TZ_INFO, "pool.ntp.org", "time.google.com");
     struct tm ti;
     if (getLocalTime(&ti, 10000)) {
+      if (rtcPlausible()) {
+        struct tm n = ti;
+        n.tm_isdst = -1;
+        lastSyncDeltaSec = rtcSeconds() - (int32_t)mktime(&n);
+        haveSyncDelta = true;
+      }
       setRtcFromTm(ti);
       ok = true;
     }

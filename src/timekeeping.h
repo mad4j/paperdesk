@@ -6,6 +6,10 @@
 extern bool lastSyncOk;    // esito dell'ultima sincronizzazione
 extern int32_t minutesToSync;  // minuti mancanti alla prossima sincronizzazione
 
+// Scarto (RTC - ora NTP, in secondi) rilevato all'ultima sincronizzazione riuscita.
+extern int32_t lastSyncDeltaSec;
+extern bool haveSyncDelta;
+
 // Imposta il fuso orario (serve anche dopo un deep sleep, che azzera l'ambiente).
 void timekeepingInit();
 
