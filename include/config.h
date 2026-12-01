@@ -39,7 +39,7 @@
 
 // Sotto questa percentuale (e non in carica) si riduce il consumo: lo schermo si
 // aggiorna ogni LOW_BATTERY_REFRESH_MIN minuti e si salta la sincronizzazione NTP.
-#define LOW_BATTERY_PCT 15
+#define LOW_BATTERY_PCT 30
 #define LOW_BATTERY_REFRESH_MIN 5
 
 // Sotto questa percentuale (e non in carica) compare un avviso e il dispositivo si spegne,
@@ -92,14 +92,14 @@
 // aggiorna ogni WEATHER_REFRESH_HOURS ore e comunque a mezzanotte.
 #define WEATHER_LAT 41.9028
 #define WEATHER_LON 12.4964
-#define WEATHER_REFRESH_HOURS 1
+#define WEATHER_REFRESH_HOURS 3
 
 // ---------- Notizie ----------
 // Seconda pagina, raggiungibile con la ghiera laterale (G37 / G39): i titoli di un feed
 // RSS (UTF-8), scaricati ogni NEWS_REFRESH_MIN minuti. Dopo NEWS_PAGE_TIMEOUT_MIN minuti
 // senza usare la ghiera si torna da soli alla pagina Home.
 #define NEWS_URL "https://www.ansa.it/sito/ansait_rss.xml"
-#define NEWS_REFRESH_MIN 60
+#define NEWS_REFRESH_MIN 180
 #define NEWS_PAGE_TIMEOUT_MIN 5
 
 // ---------- Arte ----------
