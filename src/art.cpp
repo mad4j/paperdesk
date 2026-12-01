@@ -1,7 +1,8 @@
 // Pagina "Arte": una composizione di arte generativa a tutto schermo, senza barra in alto.
 // Ogni volta che si apre la pagina, e ogni ART_REFRESH_MIN minuti, si sceglie il successivo
 // di sedici algoritmi, con un seme casuale; seme e algoritmo restano in memoria RTC, cosi'
-// ogni altro ridisegno produce esattamente la stessa immagine.
+// ogni altro ridisegno produce esattamente la stessa immagine. Linee, cerchi e bordi si
+// disegnano con antialiasing (sfumando tra i 16 grigi del pannello).
 
 #include "ui.h"
 #include <math.h>
@@ -85,6 +86,103 @@ static float fbm(float x, float y) {
 
 static bool inArt(int x, int y) { return x >= AX && x < AX + AW && y >= AY && y < AY + AH; }
 
+// ---------- primitive con antialiasing ----------
+// Il canvas ha 16 grigi: la copertura frazionaria di un pixel si ottiene mescolando il
+// grigio da disegnare con quello gia' presente. Le coordinate sono in virgola mobile,
+// con il centro del pixel (x, y) in coordinate intere.
+
+static void blendPixel(int x, int y, float cov, uint8_t c) {
+  if (cov <= 0.02f || !inArt(x, y)) return;
+  if (cov >= 0.98f) {
+    canvas.drawPixel(x, y, c);
+    return;
+  }
+  int old = canvas.readPixel(x, y);
+  canvas.drawPixel(x, y, (int)(old + (c - old) * cov + 0.5f));
+}
+
+// Corona circolare tra rIn e rOut (rIn <= 0: disco pieno).
+static void aaAnnulus(float cx, float cy, float rIn, float rOut, uint8_t c) {
+  const float ro = rOut + 0.5f, ri = rIn - 0.5f;
+  const int y0 = (int)floorf(cy - ro), y1 = (int)ceilf(cy + ro);
+  for (int y = y0; y <= y1; y++) {
+    if (y < AY || y >= AY + AH) continue;
+    float dy = y - cy;
+    float o2 = ro * ro - dy * dy;
+    if (o2 <= 0) continue;
+    float xo = sqrtf(o2);
+    float xi = (ri > 0 && ri * ri > dy * dy) ? sqrtf(ri * ri - dy * dy) : 0;  // buco interno
+    const int xb = (int)ceilf(cx + xo);
+    for (int x = (int)floorf(cx - xo); x <= xb; x++) {
+      float dx = x - cx;
+      if (fabsf(dx) < xi) {
+        x = (int)ceilf(cx + xi) - 1;
+        continue;
+      }
+      float d = sqrtf(dx * dx + dy * dy);
+      float cov = fminf(rOut + 0.5f - d, d - rIn + 0.5f);
+      blendPixel(x, y, cov > 1 ? 1 : cov, c);
+    }
+  }
+}
+
+static void aaDisk(float cx, float cy, float r, uint8_t c) { aaAnnulus(cx, cy, -1, r, c); }
+
+static void aaRing(float cx, float cy, float r, float w, uint8_t c) {
+  aaAnnulus(cx, cy, r - w * 0.5f, r + w * 0.5f, c);
+}
+
+// Segmento di spessore `w`. Con `cap` falso l'ultimo punto e' escluso, cosi' le spezzate
+// fatte di segmenti consecutivi non sovrappongono (e non scuriscono) i giunti.
+static void aaLine(float x0, float y0, float x1, float y1, uint8_t c, float w = 1.0f,
+                   bool cap = true) {
+  float dx = x1 - x0, dy = y1 - y0;
+  float len = sqrtf(dx * dx + dy * dy);
+  if (len < 1e-3f) {
+    if (cap) aaDisk(x0, y0, w * 0.5f, c);
+    return;
+  }
+  const bool steep = fabsf(dy) > fabsf(dx);
+  float t;
+  if (steep) {
+    t = x0; x0 = y0; y0 = t;
+    t = x1; x1 = y1; y1 = t;
+  }
+  if (x0 > x1) {
+    t = x0; x0 = x1; x1 = t;
+    t = y0; y0 = y1; y1 = t;
+  }
+  const float slope = (y1 - y0) / (x1 - x0), cosT = (x1 - x0) / len;
+  const float hw = w * 0.5f + 0.5f;  // semispessore piu' mezzo pixel di sfumatura
+  for (int m = (int)ceilf(x0); cap ? m <= x1 : m < x1; m++) {
+    float center = y0 + (m - x0) * slope;
+    const int jb = (int)ceilf(center + hw);
+    for (int j = (int)floorf(center - hw); j <= jb; j++) {
+      float cov = hw - fabsf(j - center) * cosT;
+      if (steep) {
+        blendPixel(j, m, cov > 1 ? 1 : cov, c);
+      } else {
+        blendPixel(m, j, cov > 1 ? 1 : cov, c);
+      }
+    }
+  }
+}
+
+// Grigio di un pixel in un campo a bande: u e' il valore continuo (la banda n copre
+// [n, n+1)), g il suo gradiente in unita' per pixel; la banda n ha grigio n * step.
+// Sul confine tra due bande il grigio sfuma su un pixel.
+static float bandGray(float u, float g, int bands, float step) {
+  int n = (int)floorf(u);
+  float f = u - n;
+  float v = (n < 0 ? 0 : (n >= bands ? bands - 1 : n)) * step;
+  if (g < 1e-6f) return v;
+  if (n >= 1 && n <= bands - 1 && f < 0.5f * g) v += ((n - 1) * step - v) * (0.5f - f / g);
+  if (n >= 0 && n <= bands - 2 && 1 - f < 0.5f * g) v += ((n + 1) * step - v) * (0.5f - (1 - f) / g);
+  return v;
+}
+
+static void putGray(int x, int y, float v) { canvas.drawPixel(x, y, (int)(v + 0.5f)); }
+
 // ---------- algoritmi ----------
 
 // Particelle che seguono le linee di un campo vettoriale ricavato dal rumore.
@@ -98,7 +196,7 @@ static void drawFlow() {
       float a = fbm(x * scale + off, y * scale + off) * 4 * (float)PI * 1.3f;
       float nx = x + cosf(a) * 2.5f, ny = y + sinf(a) * 2.5f;
       if (!inArt((int)nx, (int)ny)) break;
-      canvas.drawLine((int)x, (int)y, (int)nx, (int)ny, c);
+      aaLine(x, y, nx, ny, c, 1.0f, false);
       x = nx;
       y = ny;
     }
@@ -124,25 +222,24 @@ static void drawCircles() {
     }
     if (!ok) continue;
     cs[n++] = {(int16_t)x, (int16_t)y, (int16_t)r};
-    canvas.fillCircle(x, y, r, G(rndRange(2, 13)));
-    canvas.drawCircle(x, y, r, G(15));
+    aaDisk(x, y, r, G(rndRange(2, 13)));
+    aaRing(x, y, r, 1.5f, G(15));
     if (r > 20 && rnd(2)) {  // anelli concentrici
-      for (int k = r - 6; k > 4; k -= 6) canvas.drawCircle(x, y, k, G(k % 12 < 6 ? 0 : 15));
+      for (int k = r - 6; k > 4; k -= 6) aaRing(x, y, k, 1.5f, G(k % 12 < 6 ? 0 : 15));
     } else {
-      canvas.fillCircle(x, y, r / 4, G(15));
+      aaDisk(x, y, r / 4.0f, G(15));
     }
   }
 }
 
 // Arco di cerchio come spezzata, con spessore di 2 pixel.
-static void arc(int cx, int cy, int r, float a0, float a1, uint8_t c) {
-  const int steps = 12;
-  int px = cx + (int)roundf(r * cosf(a0)), py = cy + (int)roundf(r * sinf(a0));
+static void arc(float cx, float cy, float r, float a0, float a1, uint8_t c) {
+  const int steps = 16;
+  float px = cx + r * cosf(a0), py = cy + r * sinf(a0);
   for (int i = 1; i <= steps; i++) {
     float a = a0 + (a1 - a0) * i / steps;
-    int x = cx + (int)roundf(r * cosf(a)), y = cy + (int)roundf(r * sinf(a));
-    canvas.drawLine(px, py, x, y, c);
-    canvas.drawLine(px + 1, py, x + 1, y, c);
+    float x = cx + r * cosf(a), y = cy + r * sinf(a);
+    aaLine(px, py, x, y, c, 2.0f, i == steps);
     px = x;
     py = y;
   }
@@ -164,7 +261,7 @@ static void drawTruchet() {
       const int cys[4] = {y, y, y + t, y + t};
       for (int k = flip ? 1 : 0; k < 4; k += 2) {
         for (int d = -1; d <= 1; d++) {
-          arc(cxs[k], cys[k], t / 2 + d * 6, k * h, (k + 1) * h, G(d == 0 ? 15 : 8));
+          arc(cxs[k], cys[k], t * 0.5f + d * 6, k * h, (k + 1) * h, G(d == 0 ? 15 : 8));
         }
       }
     }
@@ -216,13 +313,13 @@ static void drawSpiro() {
     float k1 = (float)(R - r) / r;
     float end = 2 * (float)PI * turns, dt = 0.05f;
     float rot = rndf() * 2 * (float)PI;
-    int px = 0, py = 0;
+    float px = 0, py = 0;
     for (float t = 0; t <= end + dt; t += dt) {
       float x = (R - r) * cosf(t) + d * cosf(k1 * t);
       float y = (R - r) * sinf(t) - d * sinf(k1 * t);
-      int sx = cx + (int)(s * (x * cosf(rot) - y * sinf(rot)));
-      int sy = cy + (int)(s * (x * sinf(rot) + y * cosf(rot)));
-      if (t > 0) canvas.drawLine(px, py, sx, sy, G(tones[k]));
+      float sx = cx + s * (x * cosf(rot) - y * sinf(rot));
+      float sy = cy + s * (x * sinf(rot) + y * cosf(rot));
+      if (t > 0) aaLine(px, py, sx, sy, G(tones[k]), 1.0f, false);
       px = sx;
       py = sy;
     }
@@ -230,29 +327,51 @@ static void drawSpiro() {
 }
 
 // Curve di livello di un paesaggio di rumore: a bande di grigio, con le isoipse in nero.
+// Il rumore si calcola ogni B pixel e si interpola; le isoipse sfumano in base alla
+// distanza dal confine tra due livelli.
 static void drawContour() {
   const int B = 3, bw = AW / B, bh = AH / B;
   const float scale = 0.006f * B;
   const float ox = rndf() * 100, oy = rndf() * 100;
-  static uint8_t rows[2][AW / B + 2];
-  auto level = [&](int bx, int by) {
-    float v = (fbm(bx * scale + ox, by * scale + oy) - 0.2f) / 0.6f;
-    int l = (int)(v * 12);
-    return (uint8_t)(l < 0 ? 0 : (l > 11 ? 11 : l));
-  };
-  for (int bx = 0; bx <= bw; bx++) rows[0][bx] = level(bx, 0);
+  static float rows[2][AW / B + 2];
+  auto field = [&](int bx, int by) { return (fbm(bx * scale + ox, by * scale + oy) - 0.2f) / 0.6f * 12; };
+  for (int bx = 0; bx <= bw; bx++) rows[0][bx] = field(bx, 0);
   for (int by = 0; by < bh; by++) {
-    uint8_t* cur = rows[by & 1];
-    uint8_t* next = rows[(by + 1) & 1];
-    for (int bx = 0; bx <= bw; bx++) next[bx] = level(bx, by + 1);
+    const float* cur = rows[by & 1];
+    float* next = rows[(by + 1) & 1];
+    for (int bx = 0; bx <= bw; bx++) next[bx] = field(bx, by + 1);
     for (int bx = 0; bx < bw; bx++) {
-      bool edge = cur[bx] != cur[bx + 1] || cur[bx] != next[bx];
-      canvas.fillRect(AX + bx * B, AY + by * B, B, B, G(edge ? 15 : cur[bx] * 3 / 4));
+      const float v00 = cur[bx], v10 = cur[bx + 1], v01 = next[bx], v11 = next[bx + 1];
+      for (int iy = 0; iy < B; iy++) {
+        const float fy = (float)iy / B;
+        const float gx = ((v10 - v00) * (1 - fy) + (v11 - v01) * fy) / B;
+        for (int ix = 0; ix < B; ix++) {
+          const float fx = (float)ix / B;
+          const float gy = ((v01 - v00) * (1 - fx) + (v11 - v10) * fx) / B;
+          const float u = v00 + (v10 - v00) * fx + (v01 - v00) * fy + (v00 - v10 - v01 + v11) * fx * fy;
+          const int n = (int)floorf(u);
+          const float f = u - n;
+          const int level = (n < 0 ? 0 : (n > 11 ? 11 : n)) * 3 / 4;
+          const float base = G(level);
+          float df = 1e9f;  // distanza (in unita' di u) dal confine piu' vicino
+          if (n >= 1 && n <= 11) df = f;
+          if (n >= 0 && n <= 10 && 1 - f < df) df = 1 - f;
+          float v = base;
+          const float g2 = gx * gx + gy * gy;
+          if (df * df < 2.89f * g2) {  // linea di 2.4 px: semispessore 1.2 + 0.5 di sfumatura
+            float cov = 1.7f - df / sqrtf(g2);
+            v += (G(15) - base) * (cov > 1 ? 1 : cov);
+          }
+          putGray(AX + bx * B + ix, AY + by * B + iy, v);
+        }
+      }
     }
   }
 }
 
 // Diagramma di Voronoi: cella = zona piu' vicina a un punto, con i bordi in nero.
+// Lontano dai bordi si riempiono blocchi di B pixel; vicino ai bordi si calcola ogni
+// pixel, con la copertura della linea secondo la distanza dal confine tra due celle.
 static void drawVoronoi() {
   const int N = 36, B = 3;
   int px[N], py[N];
@@ -262,32 +381,46 @@ static void drawVoronoi() {
     py[i] = AY + rnd(AH);
     tone[i] = G(rndRange(1, 11));
   }
+  // Restituisce (distanza dal secondo punto piu' vicino) - (distanza dal piu' vicino).
+  auto nearest = [&](int x, int y, int& best) {
+    best = 0;
+    int32_t d1 = INT32_MAX, d2 = INT32_MAX;
+    for (int i = 0; i < N; i++) {
+      int32_t dx = x - px[i], dy = y - py[i], d = dx * dx + dy * dy;
+      if (d < d1) {
+        d2 = d1;
+        d1 = d;
+        best = i;
+      } else if (d < d2) {
+        d2 = d;
+      }
+    }
+    return sqrtf((float)d2) - sqrtf((float)d1);
+  };
   for (int by = 0; by < AH / B; by++) {
-    int y = AY + by * B + B / 2;
     for (int bx = 0; bx < AW / B; bx++) {
-      int x = AX + bx * B + B / 2;
-      int best = 0;
-      int32_t d1 = INT32_MAX, d2 = INT32_MAX;
-      for (int i = 0; i < N; i++) {
-        int32_t dx = x - px[i], dy = y - py[i], d = dx * dx + dy * dy;
-        if (d < d1) {
-          d2 = d1;
-          d1 = d;
-          best = i;
-        } else if (d < d2) {
-          d2 = d;
+      int x0 = AX + bx * B, y0 = AY + by * B, best;
+      // 8 > 2.5 (bordo) + 2 * mezza diagonale del blocco: nessun pixel puo' toccare il bordo
+      if (nearest(x0 + B / 2, y0 + B / 2, best) > 8.0f) {
+        canvas.fillRect(x0, y0, B, B, tone[best]);
+        continue;
+      }
+      for (int y = y0; y < y0 + B; y++) {
+        for (int x = x0; x < x0 + B; x++) {
+          float diff = nearest(x, y, best);
+          float cov = 1.75f - diff * 0.5f;  // la distanza dal bordo e' circa diff / 2
+          putGray(x, y, tone[best] + (G(15) - tone[best]) * (cov > 1 ? 1 : (cov < 0 ? 0 : cov)));
         }
       }
-      bool edge = sqrtf((float)d2) - sqrtf((float)d1) < 2.5f;
-      canvas.fillRect(AX + bx * B, AY + by * B, B, B, edge ? G(15) : tone[best]);
     }
   }
-  for (int i = 0; i < N; i++) canvas.fillCircle(px[i], py[i], 4, G(15));
+  for (int i = 0; i < N; i++) aaDisk(px[i], py[i], 4, G(15));
 }
 
-// Interferenza di onde circolari emesse da alcune sorgenti, a bande di grigio.
+// Interferenza di onde circolari emesse da alcune sorgenti, a bande di grigio. Il campo si
+// calcola ogni B pixel e si interpola; i confini tra le bande sfumano su un pixel.
 static void drawWaves() {
-  const int N = 4, B = 2;
+  const int N = 4, B = 2, gw = AW / B, gh = AH / B;
   float sx[N], sy[N], k[N], ph[N];
   for (int i = 0; i < N; i++) {
     sx[i] = AX + rnd(AW);
@@ -295,24 +428,42 @@ static void drawWaves() {
     k[i] = 2 * (float)PI / (float)rndRange(14, 34);
     ph[i] = rndf() * 2 * (float)PI;
   }
-  for (int by = 0; by < AH / B; by++) {
-    int y = AY + by * B;
-    for (int bx = 0; bx < AW / B; bx++) {
-      int x = AX + bx * B;
-      float sum = 0;
-      for (int i = 0; i < N; i++) {
-        float dx = x - sx[i], dy = y - sy[i];
-        sum += cosf(sqrtf(dx * dx + dy * dy) * k[i] + ph[i]);
+  static float rows[2][AW / B + 2];
+  auto field = [&](int gx, int gy) {
+    float x = AX + gx * B, y = AY + gy * B, sum = 0;
+    for (int i = 0; i < N; i++) {
+      float dx = x - sx[i], dy = y - sy[i];
+      sum += cosf(sqrtf(dx * dx + dy * dy) * k[i] + ph[i]);
+    }
+    return (sum / N * 0.5f + 0.5f) * 6;  // 6 bande di grigio
+  };
+  for (int gx = 0; gx <= gw; gx++) rows[0][gx] = field(gx, 0);
+  for (int gy = 0; gy < gh; gy++) {
+    const float* cur = rows[gy & 1];
+    float* next = rows[(gy + 1) & 1];
+    for (int gx = 0; gx <= gw; gx++) next[gx] = field(gx, gy + 1);
+    for (int gx = 0; gx < gw; gx++) {
+      const float v00 = cur[gx], v10 = cur[gx + 1], v01 = next[gx], v11 = next[gx + 1];
+      for (int iy = 0; iy < B; iy++) {
+        const float fy = (float)iy / B;
+        const float dxv = ((v10 - v00) * (1 - fy) + (v11 - v01) * fy) / B;
+        for (int ix = 0; ix < B; ix++) {
+          const float fx = (float)ix / B;
+          const float dyv = ((v01 - v00) * (1 - fx) + (v11 - v10) * fx) / B;
+          const float u = v00 + (v10 - v00) * fx + (v01 - v00) * fy + (v00 - v10 - v01 + v11) * fx * fy;
+          float v = bandGray(u, sqrtf(dxv * dxv + dyv * dyv), 6, 3.0f);
+          putGray(AX + gx * B + ix, AY + gy * B + iy, G((int)(v + 0.5f)));
+        }
       }
-      int l = (int)((sum / N * 0.5f + 0.5f) * 6);  // 6 bande di grigio
-      canvas.fillRect(x, y, B, B, G(l * 3));
     }
   }
 }
 
 // ---------- altri algoritmi ----------
 
-// Insieme di Julia: per ogni punto si conta dopo quante iterazioni z -> z^2 + c "scappa".
+// Insieme di Julia: per ogni punto si conta dopo quante iterazioni z -> z^2 + c "scappa";
+// il conteggio e' reso continuo (smooth coloring) e il grigio ne segue un'onda triangolare,
+// cosi' non ci sono scalini tra una banda e l'altra.
 static void drawJulia() {
   static const float C[][2] = {{-0.8f, 0.156f},     {-0.4f, 0.6f},      {0.285f, 0.01f},
                                {-0.70176f, -0.3842f}, {-0.835f, -0.2321f}, {0.355f, 0.355f},
@@ -320,19 +471,30 @@ static void drawJulia() {
   const int k = rnd(sizeof(C) / sizeof(C[0]));
   const float cr = C[k][0] + (rndf() - 0.5f) * 0.02f, ci = C[k][1] + (rndf() - 0.5f) * 0.02f;
   const float half = 1.7f / (1.0f + rndf() * 1.2f);  // mezza larghezza della finestra
-  const int B = 2, maxIt = 40;
-  for (int by = 0; by < AH / B; by++) {
-    float y0 = ((by * B + B / 2) - AH / 2) * half / (AW / 2);
-    for (int bx = 0; bx < AW / B; bx++) {
-      float zr = ((bx * B + B / 2) - AW / 2) * half / (AW / 2), zi = y0;
+  const int maxIt = 40;
+  const float step = half / (AW / 2);
+  for (int by = 0; by < AH; by++) {
+    const float y0 = (by + 0.5f - AH / 2) * step;
+    for (int bx = 0; bx < AW; bx++) {
+      float zr = (bx + 0.5f - AW / 2) * step, zi = y0;
+      float m2 = zr * zr + zi * zi;
       int i = 0;
-      while (i < maxIt && zr * zr + zi * zi < 16) {
+      while (i < maxIt && m2 < 256) {
         float t = zr * zr - zi * zi + cr;
         zi = 2 * zr * zi + ci;
         zr = t;
+        m2 = zr * zr + zi * zi;
         i++;
       }
-      canvas.fillRect(AX + bx * B, AY + by * B, B, B, G(i == maxIt ? 15 : (i % 8) * 2));
+      if (i == maxIt) {
+        canvas.drawPixel(AX + bx, AY + by, G(15));
+        continue;
+      }
+      float mu = i + 1 - log2f(log2f(m2) * 0.5f);  // iterazioni "frazionarie"
+      float f = mu * 0.125f;
+      f -= floorf(f);
+      float tri = f < 0.5f ? f * 2 : 2 - f * 2;
+      canvas.drawPixel(AX + bx, AY + by, G((int)(tri * 14 + 0.5f)));
     }
   }
 }
@@ -362,10 +524,10 @@ static void drawPhyllotaxis() {
   const int cx = AX + AW / 2, cy = AY + AH / 2;
   for (int n = 1; n < 5200; n++) {
     float r = c * sqrtf((float)n), a = n * angle;
-    int x = cx + (int)(r * cosf(a)), y = cy + (int)(r * sinf(a));
-    int rad = 1 + (int)(r * 0.011f);
+    float x = cx + r * cosf(a), y = cy + r * sinf(a);
+    float rad = 1 + r * 0.011f;
     if (x < -rad || x > AX + AW + rad || y < -rad || y > AY + AH + rad) continue;
-    canvas.fillCircle(x, y, rad, G(n % 3 == 0 ? 15 : (n % 3 == 1 ? 9 : 4)));
+    aaDisk(x, y, rad, G(n % 3 == 0 ? 15 : (n % 3 == 1 ? 9 : 4)));
   }
 }
 
@@ -373,12 +535,11 @@ static void drawPhyllotaxis() {
 static void branch(float x, float y, float ang, float len, int depth, float spread,
                    float shrink) {
   float x2 = x + cosf(ang) * len, y2 = y + sinf(ang) * len;
-  int w = 1 + depth / 3;
-  for (int t = 0; t < w; t++) {
-    canvas.drawLine((int)x + t - w / 2, (int)y, (int)x2 + t - w / 2, (int)y2, G(15));
-  }
+  float w = 0.9f + depth * 0.35f;
+  aaLine(x, y, x2, y2, G(15), w);
+  aaDisk(x2, y2, w * 0.5f, G(15));  // giunto arrotondato
   if (depth == 0) {
-    canvas.fillCircle((int)x2, (int)y2, 3, G(9));
+    aaDisk(x2, y2, 3, G(9));
     return;
   }
   for (int s = -1; s <= 1; s += 2) {
@@ -388,7 +549,7 @@ static void branch(float x, float y, float ang, float len, int depth, float spre
 }
 
 static void drawTree() {
-  canvas.fillCircle(AX + rnd(AW), AY + 60 + rnd(100), rndRange(40, 70), G(3));
+  aaDisk(AX + rnd(AW), AY + 60 + rnd(100), rndRange(40, 70), G(3));
   branch(AX + AW / 2, AY + AH, -(float)PI / 2, AH * 0.2f, 9, 0.35f + rndf() * 0.3f,
          0.72f + rndf() * 0.06f);
 }
@@ -402,13 +563,13 @@ static void drawHarmonograph() {
     d[i] = 0.004f + rndf() * 0.006f;
   }
   const float ax = AW * 0.23f, ay = AH * 0.23f;
-  int px = 0, py = 0;
+  float px = 0, py = 0;
   for (int s = 0; s < 14000; s++) {
     float t = s * 0.02f;
     float x = ax * (sinf(f[0] * t + p[0]) * expf(-d[0] * t) + sinf(f[1] * t + p[1]) * expf(-d[1] * t));
     float y = ay * (sinf(f[2] * t + p[2]) * expf(-d[2] * t) + sinf(f[3] * t + p[3]) * expf(-d[3] * t));
-    int sx = AX + AW / 2 + (int)x, sy = AY + AH / 2 + (int)y;
-    if (s > 0) canvas.drawLine(px, py, sx, sy, G(15));
+    float sx = AX + AW / 2 + x, sy = AY + AH / 2 + y;
+    if (s > 0) aaLine(px, py, sx, sy, G(15), 1.0f, false);
     px = sx;
     py = sy;
   }
@@ -417,29 +578,52 @@ static void drawHarmonograph() {
 // Righe di rilievi sovrapposte (come la copertina di "Unknown Pleasures"): le righe
 // davanti coprono quelle dietro.
 static void drawRidges() {
-  const int rows = 44, step = 3;
+  const int rows = 44, step = 3, pts = AW / step + 1;
   const float ox = rndf() * 100, width = AW * (0.18f + rndf() * 0.12f);
+  static float ys[AW / 3 + 2];
   for (int r = 0; r < rows; r++) {
     int base = AY + 80 + r * 10;
-    int px = 0, py = 0;
-    for (int x = AX; x <= AX + AW; x += step) {
+    for (int i = 0; i < pts; i++) {
+      int x = AX + i * step;
       float dx = (x - AX - AW / 2) / width;
       float h = expf(-dx * dx) * fbm(x * 0.05f + ox, r * 1.7f);
-      int y = base - (int)(h * h * 190);
-      if (y < AY) y = AY;
-      canvas.fillRect(x, y, step, AY + AH - y, G(0));
-      if (x > AX) canvas.drawLine(px, py, x, y, G(15));
-      px = x;
-      py = y;
+      float y = base - h * h * 190;
+      ys[i] = y < AY ? AY : y;
+    }
+    // si coprono le righe dietro a partire dalla riga di pixel piu' vicina alla linea;
+    // la linea sfumata, disegnata dopo, si mescola con il nero sotto e con la riga dietro sopra
+    for (int x = AX; x < AX + (pts - 1) * step; x++) {
+      float u = (float)(x - AX) / step;
+      int i = (int)u;
+      float y = ys[i] + (ys[i + 1] - ys[i]) * (u - i);
+      int top = (int)(y + 0.5f);
+      canvas.fillRect(x, top, 1, AY + AH - top, G(0));
+    }
+    for (int i = 0; i + 1 < pts; i++) {
+      aaLine(AX + i * step, ys[i], AX + (i + 1) * step, ys[i + 1], G(15), 1.0f, i + 2 == pts);
     }
   }
 }
 
-// Scurisce di un livello (o piu') un pixel verso il colore dell'inchiostro.
+// Scurisce di `step` livelli un pixel verso il colore dell'inchiostro.
 static void inkPixel(int x, int y, int step) {
-  if (!inArt(x, y)) return;
+  if (step <= 0 || !inArt(x, y)) return;
   int v = canvas.readPixel(x, y) + (inverted ? -step : step);
   canvas.drawPixel(x, y, v < 0 ? 0 : (v > 15 ? 15 : v));
+}
+
+// Distribuisce `amount` livelli d'inchiostro sui quattro pixel attorno a (fx, fy), in
+// proporzione alla vicinanza; la parte frazionaria si arrotonda a caso (in media esatta).
+static void inkSplat(float fx, float fy, float amount) {
+  int x = (int)floorf(fx), y = (int)floorf(fy);
+  float ax = fx - x, ay = fy - y;
+  const float wgt[4] = {(1 - ax) * (1 - ay), ax * (1 - ay), (1 - ax) * ay, ax * ay};
+  for (int i = 0; i < 4; i++) {
+    float v = amount * wgt[i];
+    int n = (int)v;
+    if ((rnd32() & 0xFFFF) < (uint32_t)((v - n) * 65536)) n++;
+    inkPixel(x + (i & 1), y + (i >> 1), n);
+  }
 }
 
 // Attrattore di Clifford: l'orbita di una mappa caotica, disegnata come densita' di punti.
@@ -458,7 +642,7 @@ static void drawAttractor() {
     float ny = sinf(b * x) + d * cosf(b * y);
     x = nx;
     y = ny;
-    if (i > 100) inkPixel(AX + AW / 2 + (int)(x * s), AY + AH / 2 + (int)(y * s), 2);
+    if (i > 100) inkSplat(AX + AW / 2 + x * s, AY + AH / 2 + y * s, 2.0f);
   }
 }
 
@@ -470,9 +654,8 @@ static void drawHalftone() {
     for (int c = 0; c * s < AW + s; c++) {
       int x = AX + c * s + (r & 1) * s / 2, y = AY + r * s;
       float v = (fbm(x * scale + ox, y * scale + oy) - 0.25f) / 0.5f;
-      int rad = (int)(v * s * 0.62f + 0.5f);
-      if (rad > s * 6 / 10) rad = s * 6 / 10;
-      if (rad > 0) canvas.fillCircle(x, y, rad, G(15));
+      float rad = fminf(v * s * 0.62f, s * 0.6f);
+      if (rad > 0.4f) aaDisk(x, y, rad, G(15));
     }
   }
 }
