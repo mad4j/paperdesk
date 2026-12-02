@@ -70,11 +70,6 @@ static String batteryText() {
   return buf;
 }
 
-static String powerText() {
-  if (charging) return "In carica";
-  return lowBattery ? "Risparmio (batteria)" : "A batteria";
-}
-
 static String clockText() {
   if (wifiSsid.length() == 0) return "Senza WiFi";
   String s = lastSyncOk ? "ok" : "errore";
@@ -102,6 +97,25 @@ static String photoText() {
   return photoIsToday() ? "Di oggi" : "Di un altro giorno";
 }
 
+// Batteria con livello di carica centrata verticalmente in `cy`: in carica il riempimento e'
+// chiaro e c'e' un fulmine, altrimenti il riempimento e' scuro (si va a batteria).
+static void drawPowerIcon(int x, int cy) {
+  const int bw = 34, bh = 18, by = cy - bh / 2;
+  canvas.drawRoundRect(x, by, bw, bh, 4, C_TEXT);
+  canvas.drawRoundRect(x + 1, by + 1, bw - 2, bh - 2, 3, C_TEXT);
+  canvas.fillRoundRect(x + bw, by + 5, 3, bh - 10, 1, C_TEXT);
+  const int pct = batteryPct();
+  const int fw = max(pct > 0 ? 2 : 0, (bw - 6) * pct / 100);
+  if (fw > 0) canvas.fillRoundRect(x + 3, by + 3, fw, bh - 6, 2, charging ? C_BAR_PREV : C_BAR_TODAY);
+  if (charging) {
+    const int bx = x + (bw - 9) / 2, ty = by + 2, h = 14;
+    auto sx = [&](int v) { return bx + v * h / 30; };
+    auto sy = [&](int v) { return ty + v * h / 30; };
+    canvas.fillTriangle(sx(11), sy(0), sx(1), sy(17), sx(9), sy(17), C_TEXT);
+    canvas.fillTriangle(sx(7), sy(13), sx(15), sy(13), sx(5), sy(30), C_TEXT);
+  }
+}
+
 void drawStatusCard(int px, int py, int pw, int ph) {
   drawPanel(px, py, pw, ph);
   drawText("Stato del dispositivo", px + 22, py + 14, TL_DATUM, FS_TITLE, C_TEXT, C_PANEL);
@@ -116,28 +130,34 @@ void drawStatusCard(int px, int py, int pw, int ph) {
     String value;
   };
   const Row left[] = {
-      {"Batteria", batteryText()}, {"Alimentazione", powerText()},
-      {"WiFi", wifiName},          {"Segnale", rssi},
-      {"Memoria libera", memoryText()}, {"Sonno", sleepText()},
+      {"Batteria", batteryText()}, {"WiFi", wifiName},
+      {"Segnale", rssi},           {"Memoria libera", memoryText()},
+      {"Sonno", sleepText()},      {"Schermo", screenText()},
   };
   const Row right[] = {
-      {"Orologio", clockText()}, {"Meteo", weatherText()},   {"Notizie", newsText()},
-      {"Citazione", quoteText()}, {"Foto", photoText()},     {"Schermo", screenText()},
+      {"Orologio", clockText()}, {"Meteo", weatherText()}, {"Notizie", newsText()},
+      {"Citazione", quoteText()}, {"Foto", photoText()},
   };
+  const int leftRows = sizeof(left) / sizeof(left[0]);
+  const int rightRows = sizeof(right) / sizeof(right[0]);
 
-  const int rows = sizeof(left) / sizeof(left[0]);
-  const int top = py + 64, rowH = 38;  // sotto restano le righe delle fonti
+  const int rows = leftRows;
+  const int top = py + 64, rowH = 34;  // sotto restano le righe delle fonti
   const int colW = pw / 2;
   const int labelW = 160;
   canvas.drawFastVLine(px + colW, top + 4, rowH * rows - 8, C_GRID);
 
   for (int c = 0; c < 2; c++) {
     const Row* col = c == 0 ? left : right;
+    const int n = c == 0 ? leftRows : rightRows;
     const int x = px + c * colW + 22;
-    for (int i = 0; i < rows; i++) {
+    for (int i = 0; i < n; i++) {
       const int y = top + i * rowH + rowH / 2;
       drawText(col[i].label, x, y, ML_DATUM, FS_SMALL, C_TEXT_SOFT, C_PANEL);
       drawText(col[i].value.c_str(), x + labelW, y, ML_DATUM, FS_LABEL, C_TEXT, C_PANEL);
+      if (c == 0 && i == 0) {
+        drawPowerIcon(x + labelW + estimateTextWidth(col[i].value, FS_LABEL) + 14, y);
+      }
       if (i < rows - 1) canvas.drawFastHLine(x - 6, y + rowH / 2, colW - 40, C_GRID);
     }
   }
@@ -149,15 +169,17 @@ void drawStatusCard(int px, int py, int pw, int ph) {
   const String quote = hostOf(FORTUNE_URL);
   const String photo = hostOf(PHOTO_URL);
   const String word = hostOf(WORD_URL);
-  const Row sources[2][3] = {
-      {{"Ora", ntp}, {"Meteo", weather}, {"Notizie", news}},
-      {{"Citazione", quote}, {"Foto", photo}, {"Parola", word}},
+  const String pokemon = hostOf(POKEMON_URL);
+  const int srcRows = 4;
+  const Row sources[2][srcRows] = {
+      {{"Ora", ntp}, {"Meteo", weather}, {"Notizie", news}, {"", ""}},
+      {{"Citazione", quote}, {"Foto", photo}, {"Parola", word}, {"Pokémon", pokemon}},
   };
   const int srcTop = top + rows * rowH + 6, srcH = 26;
   canvas.drawFastHLine(px + 20, srcTop - 3, pw - 40, C_GRID);
   for (int c = 0; c < 2; c++) {
     const int x = px + c * colW + 22;
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < srcRows; i++) {
       if (sources[c][i].value.length() == 0) continue;
       const int y = srcTop + i * srcH + srcH / 2 + 2;
       const String label = String(sources[c][i].label) + ": ";
