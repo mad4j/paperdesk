@@ -2,6 +2,7 @@
 #include <M5EPD.h>
 #include "display.h"
 #include "photo.h"
+#include "pokemon.h"
 
 // Giorno (aaaammgg) e pagina disegnati l'ultima volta. Il canvas non sopravvive al deep
 // sleep, ma lo schermo si': cambiando solo l'ora e i valori della barra in alto basta
@@ -18,17 +19,19 @@ static int32_t currentDay() {
 
 void render(bool full) {
   ensureAllFonts();
-  if (currentPage == PAGE_CALENDAR || currentPage == PAGE_NEWS ||
+  if (currentPage == PAGE_CALENDAR || currentPage == PAGE_NEWS || currentPage == PAGE_POKEMON ||
       (currentPage == PAGE_PHOTO && photoIsPortrait())) {
     // a tutto schermo e in verticale: il canvas verticale e' bianco (appena creato)
     if (beginPortrait()) {
       if (currentPage == PAGE_PHOTO) drawPhotoPanel(true);
+      else if (currentPage == PAGE_POKEMON) drawPokemonPanel(true);
       else if (currentPage == PAGE_NEWS) drawNewsPanel();
       else drawYearCalendar();
       endPortrait(full);
-    } else if (currentPage == PAGE_PHOTO) {
+    } else if (currentPage == PAGE_PHOTO || currentPage == PAGE_POKEMON) {
       canvas.fillCanvas(0);  // senza memoria per il canvas verticale: solo il titolo
-      drawPhotoPanel();
+      if (currentPage == PAGE_PHOTO) drawPhotoPanel();
+      else drawPokemonPanel(false);
       pushScreen(full);
     }
     drawnDay = currentDay();

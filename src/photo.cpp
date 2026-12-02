@@ -35,7 +35,6 @@
 RTC_DATA_ATTR int32_t minutesToPhoto = 0;
 
 static const char* PHOTO_FILE = "/photo.bin";
-static const char* PHOTO_TMP = "/photo.tmp";
 static const size_t MAX_PAGE_BYTES = 120000;   // og:title e og:image stanno nei primi ~15 KB
 static const size_t MAX_JPEG_BYTES = 900 * 1024;
 static const int PHOTO_FORMAT = 2;  // cambia quando cambia come si salva la foto
@@ -89,7 +88,7 @@ bool photoDue() {
 //  Pagina del sito: indirizzo dell'immagine e titolo
 // ---------------------------------------------------------------------
 
-static bool beginGet(HTTPClient& http, WiFiClientSecure& client, const String& url) {
+bool httpBeginGet(HTTPClient& http, WiFiClientSecure& client, const String& url) {
   // Contenuto pubblico e non sensibile: niente verifica del certificato (come per Fortune).
   client.setInsecure();
   http.setTimeout(15000);
@@ -116,7 +115,7 @@ static bool fetchPageMeta(String& imageUrl, String& title) {
   WiFiClientSecure client;
   HTTPClient http;
   bool found = false;
-  if (beginGet(http, client, PHOTO_URL)) {
+  if (httpBeginGet(http, client, PHOTO_URL)) {
     WiFiClient* stream = http.getStreamPtr();
     String buf;
     buf.reserve(8192);
@@ -233,6 +232,24 @@ static bool writeDithered(File& f, const uint8_t* gray, int stride, int w, int h
   return ok;
 }
 
+bool storeDitheredImage(const char* file, const uint8_t* gray, int stride, int w, int h) {
+  if (!LittleFS.begin(true)) return false;
+  const String tmp = String(file) + ".tmp";
+  bool ok = false;
+  File f = LittleFS.open(tmp, "w");
+  if (f) {
+    ok = writeDithered(f, gray, stride, w, h);
+    f.close();
+  }
+  if (ok) {
+    LittleFS.remove(file);
+    ok = LittleFS.rename(tmp, file);
+  }
+  if (!ok) LittleFS.remove(tmp);
+  LittleFS.end();
+  return ok;
+}
+
 // `maxW` x `maxH` e' il riquadro in cui deve stare l'immagine; `portrait` dice se e' verticale.
 static bool convertAndStore(const char* jpeg, size_t len, int maxW, int maxH, bool& portrait) {
   int w = 0, h = 0, comp = 0;
@@ -241,18 +258,8 @@ static bool convertAndStore(const char* jpeg, size_t len, int maxW, int maxH, bo
 
   bool ok = false;
   const int outW = w & ~1;
-  if (outW >= 2 && h >= 1 && outW <= maxW && h <= maxH && LittleFS.begin(true)) {
-    File f = LittleFS.open(PHOTO_TMP, "w");
-    if (f) {
-      ok = writeDithered(f, gray, w, outW, h);
-      f.close();
-    }
-    if (ok) {
-      LittleFS.remove(PHOTO_FILE);
-      ok = LittleFS.rename(PHOTO_TMP, PHOTO_FILE);
-    }
-    if (!ok) LittleFS.remove(PHOTO_TMP);
-    LittleFS.end();
+  if (outW >= 2 && h >= 1 && outW <= maxW && h <= maxH) {
+    ok = storeDitheredImage(PHOTO_FILE, gray, w, outW, h);
     portrait = h > outW;
   }
   stbi_image_free(gray);
@@ -266,7 +273,7 @@ static bool fetchImage(const String& baseUrl, int boxW, int boxH, PsramSink& sin
   WiFiClientSecure client;
   HTTPClient http;
   bool got = false;
-  if (beginGet(http, client, url)) {
+  if (httpBeginGet(http, client, url)) {
     int size = http.getSize();
     if (size <= (int)MAX_JPEG_BYTES) {
       int n = http.writeToStream(&sink);
@@ -336,19 +343,20 @@ bool photoIsPortrait() {
   return havePhoto && prefs.getBool("pport", false);
 }
 
-// Disegna la foto sul canvas di `cw` x `ch` pixel, centrata.
-static bool photoDraw(int cw, int ch) {
-  if (!havePhoto) return false;
+// Disegna l'immagine salvata in `file` sul canvas di `cw` x `ch` pixel, centrata (o con il
+// bordo superiore a `top`, se >= 0). Con `fillMargins` i margini prendono il grigio medio
+// del suo bordo.
+bool drawStoredImage(const char* file, int cw, int ch, int top, bool fillMargins) {
   bool ok = false;
   if (LittleFS.begin(true)) {
-    File f = LittleFS.open(PHOTO_FILE, "r");
+    File f = LittleFS.open(file, "r");
     uint8_t* fb = (uint8_t*)canvas.frameBuffer(0);
     PhotoHeader hd;
     if (f && fb && f.read((uint8_t*)&hd, sizeof(hd)) == sizeof(hd) && hd.w >= 2 &&
         hd.w <= cw && hd.h >= 1 && hd.h <= ch && (hd.w & 1) == 0 &&
         f.size() == sizeof(hd) + (size_t)(hd.w / 2) * hd.h) {
       const int x0 = ((cw - hd.w) / 2) & ~1;  // pari: si scrivono byte interi
-      const int y0 = (ch - hd.h) / 2;
+      const int y0 = top >= 0 ? top : (ch - hd.h) / 2;
       ok = true;
       uint32_t sum = 0, count = 0;  // grigio medio del bordo della foto
       for (int y = 0; y < hd.h && ok; y++) {
@@ -363,7 +371,7 @@ static bool photoDraw(int cw, int ch) {
           count += 2;
         }
       }
-      if (ok && count > 0) {
+      if (ok && fillMargins && count > 0) {
         // i margini non coperti dalla foto prendono il colore del suo bordo
         const uint8_t bg = (sum + count / 2) / count;
         const int right = cw - x0 - hd.w, bottom = ch - y0 - hd.h;
@@ -377,6 +385,10 @@ static bool photoDraw(int cw, int ch) {
     LittleFS.end();
   }
   return ok;
+}
+
+static bool photoDraw(int cw, int ch) {
+  return havePhoto && drawStoredImage(PHOTO_FILE, cw, ch, -1, true);
 }
 
 // Foto a tutto schermo con titolo e fonte in un'etichetta in basso a sinistra, sopra

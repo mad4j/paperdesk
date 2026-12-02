@@ -1,7 +1,7 @@
 #pragma once
 
 // Pagine, in ordine di scorrimento con la ghiera laterale.
-enum Page { PAGE_HOME, PAGE_NEWS, PAGE_PHOTO, PAGE_ART, PAGE_CALENDAR, PAGE_STATUS, PAGE_COUNT };
+enum Page { PAGE_HOME, PAGE_NEWS, PAGE_PHOTO, PAGE_POKEMON, PAGE_ART, PAGE_CALENDAR, PAGE_STATUS, PAGE_COUNT };
 
 // Pagina mostrata (in memoria RTC: sopravvive al deep sleep).
 extern int currentPage;
@@ -38,7 +38,8 @@ inline bool isTimedPage(int page) {
 
 // Pagine a tutto schermo che nessun aggiornamento periodico deve ridisegnare.
 inline bool isStaticFullScreenPage(int page) {
-  return page == PAGE_NEWS || page == PAGE_ART || page == PAGE_CALENDAR || page == PAGE_PHOTO;
+  return page == PAGE_NEWS || page == PAGE_ART || page == PAGE_CALENDAR || page == PAGE_PHOTO ||
+         page == PAGE_POKEMON;
 }
 
 // Sceglie algoritmo e seme della prossima composizione della pagina Arte.

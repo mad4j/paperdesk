@@ -1,0 +1,255 @@
+// Carta Pokemon casuale. L'API di TCGdex restituisce una carta a caso (JSON con nome, serie,
+// numero, rarita' e indirizzo base dell'immagine); l'immagine si scarica in JPEG (600 x 825),
+// si riduce per stare nello schermo verticale, si porta a 16 grigi con dithering e si salva
+// in flash.
+
+#include "pokemon.h"
+#include <HTTPClient.h>
+#include <WiFiClientSecure.h>
+#include <M5EPD.h>
+#include <esp_heap_caps.h>
+
+#define STBI_NO_STDIO
+#include "stb_image.h"  // solo le dichiarazioni: l'implementazione e' in photo.cpp
+
+#include "config.h"
+#include "display.h"
+#include "net.h"
+#include "photo.h"
+#include "power.h"
+#include "psram_sink.h"
+#include "storage.h"
+#include "ui.h"
+
+RTC_DATA_ATTR int32_t minutesToPokemon = 0;
+
+static RTC_DATA_ATTR bool wanted = false;  // si e' aperta la pagina e manca una carta nuova
+
+static const char* CARD_FILE = "/pokemon.bin";
+static const size_t MAX_JSON_BYTES = 32 * 1024;
+static const size_t MAX_JPEG_BYTES = 400 * 1024;
+static const int CARD_ATTEMPTS = 4;      // alcune carte non hanno l'immagine: se ne prova un'altra
+static const uint32_t SETTLE_MS = 2500;  // scorrendo le pagine si attende che ci si fermi
+static const int CARD_TOP = 16;
+static const int CARD_MAX_W = H;    // il canvas verticale e' largo H pixel
+static const int CARD_MAX_H = 800;  // sotto restano le righe di testo
+
+static uint32_t settleUntil = 0;
+
+void pokemonVisit() {
+  wanted = true;
+  minutesToPokemon = 0;
+  settleUntil = millis() + SETTLE_MS;
+}
+
+bool pokemonDue() {
+  if (!wanted || currentPage != PAGE_POKEMON || wifiSsid.length() == 0 || lowBattery ||
+      minutesToPokemon > 0) {
+    return false;
+  }
+  return (int32_t)(millis() - settleUntil) >= 0;
+}
+
+// ---------------------------------------------------------------------
+//  JSON della carta
+// ---------------------------------------------------------------------
+
+struct Card {
+  String name, setName, number, rarity, imageUrl;
+};
+
+static void appendUtf8(String& out, uint32_t cp) {
+  if (cp < 0x80) {
+    out += (char)cp;
+  } else if (cp < 0x800) {
+    out += (char)(0xC0 | (cp >> 6));
+    out += (char)(0x80 | (cp & 0x3F));
+  } else {
+    out += (char)(0xE0 | (cp >> 12));
+    out += (char)(0x80 | ((cp >> 6) & 0x3F));
+    out += (char)(0x80 | (cp & 0x3F));
+  }
+}
+
+// Valore (stringa) di `key` cercato a partire da `from`.
+static bool jsonString(const String& json, int from, const char* key, String& out) {
+  const String needle = String("\"") + key + "\":\"";
+  int a = json.indexOf(needle, from);
+  if (a < 0) return false;
+  out = "";
+  for (int i = a + needle.length(); i < (int)json.length(); i++) {
+    char c = json[i];
+    if (c == '"') return true;
+    if (c == '\\' && i + 1 < (int)json.length()) {
+      char e = json[++i];
+      if (e == 'u' && i + 4 < (int)json.length()) {
+        appendUtf8(out, strtoul(json.substring(i + 1, i + 5).c_str(), nullptr, 16));
+        i += 4;
+      } else if (e == 'n' || e == 't') {
+        out += ' ';
+      } else {
+        out += e;  // \" \\ \/
+      }
+    } else {
+      out += c;
+    }
+  }
+  return false;
+}
+
+static bool fetchRandomCard(Card& card) {
+  WiFiClientSecure client;
+  HTTPClient http;
+  String json;
+  if (httpBeginGet(http, client, POKEMON_URL)) {
+    int size = http.getSize();
+    if (size <= (int)MAX_JSON_BYTES) json = http.getString();
+  }
+  http.end();
+  if (json.length() == 0 || json.length() > MAX_JSON_BYTES) return false;
+
+  // nome, numero e immagine vengono prima del blocco "set" (che ha un altro "name")
+  String image;
+  if (!jsonString(json, 0, "image", image) || !image.startsWith("http")) return false;
+  if (!jsonString(json, 0, "name", card.name)) return false;
+  jsonString(json, 0, "localId", card.number);
+  jsonString(json, 0, "rarity", card.rarity);
+  const int setAt = json.indexOf("\"set\":{");
+  if (setAt >= 0) jsonString(json, setAt, "name", card.setName);
+  card.imageUrl = image + "/high.jpg";
+  return true;
+}
+
+// ---------------------------------------------------------------------
+//  Immagine
+// ---------------------------------------------------------------------
+
+// Riduce `src` a `dw` x `dh` con la media dei pixel coperti da ciascun pixel di arrivo.
+static uint8_t* scaleBox(const uint8_t* src, int sw, int sh, int dw, int dh) {
+  uint8_t* dst = (uint8_t*)heap_caps_malloc((size_t)dw * dh, MALLOC_CAP_SPIRAM);
+  if (!dst) return nullptr;
+  for (int y = 0; y < dh; y++) {
+    const int sy0 = (int)((int64_t)y * sh / dh);
+    const int sy1 = max(sy0 + 1, (int)((int64_t)(y + 1) * sh / dh));
+    for (int x = 0; x < dw; x++) {
+      const int sx0 = (int)((int64_t)x * sw / dw);
+      const int sx1 = max(sx0 + 1, (int)((int64_t)(x + 1) * sw / dw));
+      uint32_t sum = 0;
+      for (int sy = sy0; sy < sy1; sy++) {
+        const uint8_t* row = src + (size_t)sy * sw;
+        for (int sx = sx0; sx < sx1; sx++) sum += row[sx];
+      }
+      dst[(size_t)y * dw + x] = sum / ((sy1 - sy0) * (sx1 - sx0));
+    }
+  }
+  return dst;
+}
+
+static bool convertAndStore(const char* jpeg, size_t len) {
+  int w = 0, h = 0, comp = 0;
+  uint8_t* gray = stbi_load_from_memory((const uint8_t*)jpeg, (int)len, &w, &h, &comp, 1);
+  if (!gray) return false;
+
+  bool ok = false;
+  if (w >= 2 && h >= 1) {
+    int dw = w, dh = h;
+    if ((int64_t)w * CARD_MAX_H > (int64_t)h * CARD_MAX_W) {
+      if (w > CARD_MAX_W) {
+        dw = CARD_MAX_W;
+        dh = (int)((int64_t)h * CARD_MAX_W / w);
+      }
+    } else if (h > CARD_MAX_H) {
+      dh = CARD_MAX_H;
+      dw = (int)((int64_t)w * CARD_MAX_H / h);
+    }
+    dw = max(2, dw & ~1);
+    dh = max(1, dh);
+    if (dw == w && dh == h) {
+      ok = storeDitheredImage(CARD_FILE, gray, w, dw, dh);
+    } else if (uint8_t* scaled = scaleBox(gray, w, h, dw, dh)) {
+      ok = storeDitheredImage(CARD_FILE, scaled, dw, dw, dh);
+      heap_caps_free(scaled);
+    }
+  }
+  stbi_image_free(gray);
+  return ok;
+}
+
+static bool downloadCard(const Card& card) {
+  PsramSink sink(MAX_JPEG_BYTES);
+  WiFiClientSecure client;
+  HTTPClient http;
+  bool got = false;
+  if (httpBeginGet(http, client, card.imageUrl)) {
+    int size = http.getSize();
+    if (size <= (int)MAX_JPEG_BYTES) {
+      int n = http.writeToStream(&sink);
+      got = n > 0 && !sink.overflow && sink.buf && (size < 0 || n == size);
+    }
+  }
+  http.end();
+  return got && convertAndStore(sink.buf, sink.len);
+}
+
+bool pokemonRefresh() {
+  bool ok = false;
+  if (wifiConnect()) {
+    for (int i = 0; i < CARD_ATTEMPTS && !ok; i++) {
+      Card card;
+      if (fetchRandomCard(card) && downloadCard(card)) {
+        prefs.putString("pkname", card.name);
+        prefs.putString("pkset", card.setName);
+        prefs.putString("pknum", card.number);
+        prefs.putString("pkrar", card.rarity);
+        prefs.putBool("pkhave", true);
+        ok = true;
+      }
+    }
+  }
+  wifiOff();
+  if (ok) {
+    wanted = false;
+    minutesToPokemon = 0;
+  } else {
+    minutesToPokemon = 5;
+  }
+  return ok;
+}
+
+// ---------------------------------------------------------------------
+//  Pagina
+// ---------------------------------------------------------------------
+
+static void drawMessage(int cw, int ch) {
+  drawText("Carta Pokémon", cw / 2, ch / 2 - 40, MC_DATUM, FS_QUOTE_M, C_TEXT, 0);
+  drawText(wifiSsid.length() == 0 ? "Configura il WiFi (tasto centrale 2 s)"
+                                  : "Si scarica appena possibile",
+           cw / 2, ch / 2 + 10, MC_DATUM, FS_LABEL, C_TEXT_SOFT, 0);
+}
+
+void drawPokemonPanel(bool portrait) {
+  const int cw = portrait ? H : W, ch = portrait ? W : H;
+  if (!portrait || !prefs.getBool("pkhave", false) ||
+      !drawStoredImage(CARD_FILE, cw, ch, CARD_TOP, false)) {
+    drawMessage(cw, ch);
+    return;
+  }
+
+  String line;
+  const String name = prefs.getString("pkname", "");
+  if (wrapText(name, FS_QUOTE_M, cw - 40, &line, 1) > 0) {
+    drawText(line.c_str(), cw / 2, ch - 112, TC_DATUM, FS_QUOTE_M, C_TEXT, 0);
+  }
+
+  String info = prefs.getString("pkset", "");
+  const String number = prefs.getString("pknum", "");
+  if (number.length() > 0) info += (info.length() > 0 ? " · #" : "#") + number;
+  if (wrapText(info, FS_LABEL, cw - 40, &line, 1) > 0) {
+    drawText(line.c_str(), cw / 2, ch - 66, TC_DATUM, FS_LABEL, C_TEXT_SOFT, 0);
+  }
+
+  const String rarity = prefs.getString("pkrar", "");
+  if (rarity.length() > 0) {
+    drawText(rarity.c_str(), cw / 2, ch - 38, TC_DATUM, FS_SMALL, C_TEXT_SOFT, 0);
+  }
+}

@@ -31,3 +31,21 @@ bool photoRefresh();
 
 // true se la foto salvata e' verticale: va disegnata sul canvas verticale (beginPortrait()).
 bool photoIsPortrait();
+
+// ---- Condivise con le altre pagine a immagine (pagina Pokemon) ----
+
+class HTTPClient;
+class WiFiClientSecure;
+
+// Apre `url` (HTTPS senza verifica del certificato, redirect seguiti) e restituisce true se
+// la risposta e' 200. Chi chiama deve poi fare http.end().
+bool httpBeginGet(HTTPClient& http, WiFiClientSecure& client, const String& url);
+
+// Porta a 16 grigi con dithering `gray` (`stride` e' la sua larghezza, `w` quella pari da
+// salvare, `h` l'altezza) e la salva in flash (LittleFS) in `file`.
+bool storeDitheredImage(const char* file, const uint8_t* gray, int stride, int w, int h);
+
+// Disegna sul canvas di `cw` x `ch` pixel l'immagine salvata con storeDitheredImage(),
+// centrata o con il bordo superiore a `top` (se >= 0). Con `fillMargins` i margini prendono
+// il grigio medio del bordo dell'immagine. Restituisce false se manca o non e' valida.
+bool drawStoredImage(const char* file, int cw, int ch, int top, bool fillMargins);

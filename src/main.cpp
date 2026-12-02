@@ -10,6 +10,7 @@
 #include "net.h"
 #include "news.h"
 #include "photo.h"
+#include "pokemon.h"
 #include "power.h"
 #include "sensor.h"
 #include "storage.h"
@@ -42,6 +43,7 @@ static bool pageKeyUsed = false;
 static void goToPage(int page) {
   currentPage = page;
   if (page == PAGE_ART) artNext();  // a ogni visita una composizione diversa
+  if (page == PAGE_POKEMON) pokemonVisit();  // e una carta diversa
   if (isTimedPage(page)) {  // Home, Foto e Calendario restano senza scadenza
     int minutes = page == PAGE_ART ? ART_REFRESH_MIN : NEWS_PAGE_TIMEOUT_MIN;
     pageDeadline = rtcSeconds() + minutes * 60;
@@ -83,7 +85,8 @@ static bool networkTasks() {
   bool doNews = newsDue();
   bool doWord = wordDue();
   bool doPhoto = photoDue();
-  bool needNetwork = doSync || doWeather || doNews || doWord || doPhoto ||
+  bool doPokemon = pokemonDue();
+  bool needNetwork = doSync || doWeather || doNews || doWord || doPhoto || doPokemon ||
                      (doFortune && fortuneNeedsNetwork());
   if (needNetwork) {
     pullForward(minutesToSync);
@@ -93,9 +96,12 @@ static bool networkTasks() {
     doWeather = weatherDue();
     doNews = newsDue();
   }
-  if (!doSync && !doWeather && !doFortune && !doNews && !doWord && !doPhoto) return false;
+  if (!doSync && !doWeather && !doFortune && !doNews && !doWord && !doPhoto && !doPokemon) {
+    return false;
+  }
 
   bool full = false, header = false, photoChanged = false, newsChanged = false;
+  bool pokemonChanged = false;
   {
     WifiSession session(needNetwork);
     if (doSync) {
@@ -127,9 +133,15 @@ static bool networkTasks() {
       if (currentPage == PAGE_PHOTO) photoChanged = changed;
       else header = true;  // l'icona di sincronizzazione torna a riposo dopo il download
     }
+    // la carta Pokemon ha una pagina a tutto schermo: si ridisegna solo per la carta nuova
+    if (pokemonDue()) pokemonChanged = pokemonRefresh();
     syncTask = SYNC_NONE;
   }
 
+  if (currentPage == PAGE_POKEMON) {
+    if (pokemonChanged) render(true);
+    return pokemonChanged;
+  }
   // la foto ha una pagina a tutto schermo: si ridisegna solo per la nuova foto
   if (currentPage == PAGE_PHOTO) {
     if (photoChanged) render(true);
@@ -159,7 +171,7 @@ static void openWifiSetup() {
     minutesToNews = 0;
     minutesToWord = 0;
     minutesToPhoto = 0;
-    weatherLocationChanged();
+    minutesToPokemon = 0;
     networkTasks();
   }
 }
@@ -175,6 +187,7 @@ static void minuteTick(const rtc_time_t& t) {
   if (minutesToNews > -1000) minutesToNews -= elapsed;
   if (minutesToWord > -1000) minutesToWord -= elapsed;
   if (minutesToPhoto > -1000) minutesToPhoto -= elapsed;
+  if (minutesToPokemon > -1000) minutesToPokemon -= elapsed;
 
   readSensor();
   historySample();

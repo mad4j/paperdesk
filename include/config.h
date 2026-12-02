@@ -55,7 +55,7 @@
 
 // Ogni quanti aggiornamenti della sola barra in alto fare un refresh completo (GC16)
 // per togliere le "ombre". Un valore alto consuma meno.
-#define FULL_REFRESH_EVERY 30
+#define FULL_REFRESH_EVERY 15
 
 // Durante le connessioni la CPU sale a questa frequenza (MHz): l'handshake TLS finisce
 // prima e la radio resta accesa meno a lungo. Poi torna a CPU_FREQ_MHZ.
@@ -120,6 +120,13 @@
 // dell'anno prima e gennaio dell'anno dopo (attenuati). Non si aggiorna e non torna alla
 // Home. 1 = si legge ruotando il dispositivo in senso orario; 0 = in senso antiorario.
 #define CALENDAR_ROTATE_CW 1
+
+// ---------- Carta Pokemon ----------
+// Pagina a tutto schermo e in verticale (come il calendario annuale: CALENDAR_ROTATE_CW sceglie
+// il verso): a ogni visita si scarica una carta Pokemon casuale dall'API di TCGdex (immagine,
+// nome, serie, numero e rarita'); l'indirizzo restituisce una carta a caso. Resta sulla
+// pagina senza tornare alla Home.
+#define POKEMON_URL "https://api.tcgdex.net/v2/en/random/card"
 
 // ---------- Foto del giorno ----------
 // Pagina a tutto schermo con la foto del giorno di National Geographic (dalla pagina
