@@ -53,9 +53,11 @@
 #define NIGHT_END_HOUR 6
 #define NIGHT_REFRESH_MIN 15
 
-// Ogni quanti aggiornamenti della sola barra in alto fare un refresh completo (GC16)
-// per togliere le "ombre". Un valore alto consuma meno.
-#define FULL_REFRESH_EVERY 15
+// Ogni quanti aggiornamenti fare un refresh completo (GC16) invece di quello parziale
+// (GL16) per togliere le "ombre". Un valore alto consuma meno e sfarfalla meno, ma su
+// questo dispositivo gli aggiornamenti parziali lasciavano fasce orizzontali sfalsate di
+// circa 1 px: con 1 ogni aggiornamento e' un GC16 e il difetto non compare.
+#define FULL_REFRESH_EVERY 1
 
 // Durante le connessioni la CPU sale a questa frequenza (MHz): l'handshake TLS finisce
 // prima e la radio resta accesa meno a lungo. Poi torna a CPU_FREQ_MHZ.

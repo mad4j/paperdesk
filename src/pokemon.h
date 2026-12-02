@@ -16,10 +16,13 @@ void pokemonVisit();
 // rete e' disponibile.
 bool pokemonDue();
 
-// Sceglie una carta a caso, la scarica e la salva. Restituisce true se la carta salvata e'
-// cambiata. Collega e scollega il WiFi da sola (o usa la WifiSession in corso).
+// Sceglie una carta a caso, la scarica e la salva. Restituisce true se la pagina va
+// ridisegnata: la carta e' cambiata, o il download e' fallito mentre si vedeva l'icona
+// Pokeball (che aspetta la carta nuova). Collega e scollega il WiFi da sola (o usa la
+// WifiSession in corso).
 bool pokemonRefresh();
 
 // Pagina Pokemon sul canvas verticale (`portrait`, vedi beginPortrait() in display.h) o,
-// senza memoria per quello, solo un messaggio sul canvas orizzontale.
+// senza memoria per quello, solo un messaggio sul canvas orizzontale. Mentre si attende la
+// carta nuova mostra al suo posto una Pokeball.
 void drawPokemonPanel(bool portrait);

@@ -35,11 +35,18 @@ static const int CARD_MAX_W = H;    // il canvas verticale e' largo H pixel
 static const int CARD_MAX_H = 800;  // sotto restano le righe di testo
 
 static uint32_t settleUntil = 0;
+static RTC_DATA_ATTR bool failed = false;  // l'ultimo download di questa visita e' fallito
 
 void pokemonVisit() {
   wanted = true;
+  failed = false;
   minutesToPokemon = 0;
   settleUntil = millis() + SETTLE_MS;
+}
+
+// Finche' la carta nuova e' in arrivo la pagina mostra l'icona, non la carta precedente.
+static bool downloadPending() {
+  return wanted && !failed && wifiSsid.length() > 0 && !lowBattery;
 }
 
 bool pokemonDue() {
@@ -193,6 +200,7 @@ static bool downloadCard(const Card& card) {
 
 bool pokemonRefresh() {
   bool ok = false;
+  const bool iconShown = downloadPending();
   if (wifiConnect()) {
     for (int i = 0; i < CARD_ATTEMPTS && !ok; i++) {
       Card card;
@@ -211,9 +219,10 @@ bool pokemonRefresh() {
     wanted = false;
     minutesToPokemon = 0;
   } else {
+    failed = true;
     minutesToPokemon = 5;
   }
-  return ok;
+  return ok || iconShown;  // se il download fallisce l'icona lascia il posto alla carta precedente
 }
 
 // ---------------------------------------------------------------------
@@ -227,8 +236,31 @@ static void drawMessage(int cw, int ch) {
            cw / 2, ch / 2 + 10, MC_DATUM, FS_LABEL, C_TEXT_SOFT, 0);
 }
 
+// Pokeball: meta' alta grigia, meta' bassa bianca, fascia e bottone centrali scuri.
+static void drawPokeball(int cx, int cy, int r) {
+  const float band = r * 0.09f, ring = r * 0.12f, button = r * 0.30f, buttonIn = r * 0.20f;
+  for (int py = -r - 1; py <= r; py++) {
+    for (int px = -r - 1; px <= r; px++) {
+      float dx = px + 0.5f, dy = py + 0.5f;
+      float d = sqrtf(dx * dx + dy * dy);
+      float cov = fminf(1.0f, fmaxf(0.0f, r + 0.5f - d));
+      if (cov <= 0) continue;
+      uint8_t level;
+      if (d > r - ring || fabsf(dy) < band || d < button) level = 15;
+      else level = dy < 0 ? 9 : 0;
+      if (d < buttonIn) level = 0;
+      level = lroundf(level * cov);
+      if (level > 0) canvas.drawPixel(cx + px, cy + py, level);
+    }
+  }
+}
+
 void drawPokemonPanel(bool portrait) {
   const int cw = portrait ? H : W, ch = portrait ? W : H;
+  if (downloadPending()) {
+    drawPokeball(cw / 2, ch / 2, 110);
+    return;
+  }
   if (!portrait || !prefs.getBool("pkhave", false) ||
       !drawStoredImage(CARD_FILE, cw, ch, CARD_TOP, false)) {
     drawMessage(cw, ch);

@@ -134,6 +134,7 @@ static bool networkTasks() {
       else header = true;  // l'icona di sincronizzazione torna a riposo dopo il download
     }
     // la carta Pokemon ha una pagina a tutto schermo: si ridisegna solo per la carta nuova
+    // (o quando l'icona di attesa lascia il posto alla carta precedente)
     if (pokemonDue()) pokemonChanged = pokemonRefresh();
     syncTask = SYNC_NONE;
   }
