@@ -62,7 +62,7 @@ bool pokemonDue() {
 // ---------------------------------------------------------------------
 
 struct Card {
-  String name, setName, number, rarity, imageUrl;
+  String name, setName, number, rarity, imageUrl, price;
 };
 
 static void appendUtf8(String& out, uint32_t cp) {
@@ -104,6 +104,36 @@ static bool jsonString(const String& json, int from, const char* key, String& ou
   return false;
 }
 
+// Valore numerico di `key` cercato a partire da `from` (non deve essere null).
+static bool jsonNumber(const String& json, int from, const char* key, float& out) {
+  const String needle = String("\"") + key + "\":";
+  int a = json.indexOf(needle, from);
+  if (a < 0) return false;
+  a += needle.length();
+  if (a >= (int)json.length() || !(isdigit(json[a]) || json[a] == '-')) return false;
+  out = json.substring(a, a + 12).toFloat();
+  return true;
+}
+
+// Quotazione Cardmarket in euro (tendenza, altrimenti media), es. "12,50 €"; vuota se manca.
+// Il "pricing" della carta e' l'ultimo del JSON: i precedenti sono quelli delle varianti.
+static String cardmarketPrice(const String& json) {
+  const int pricingAt = json.lastIndexOf("\"pricing\":");
+  if (pricingAt < 0) return "";
+  const int cmAt = json.indexOf("\"cardmarket\":{", pricingAt);
+  if (cmAt < 0) return "";
+  const int cmEnd = json.indexOf('}', cmAt);
+  const String cm = json.substring(cmAt, cmEnd < 0 ? json.length() : cmEnd);
+  String unit;
+  float value;
+  if (!jsonString(cm, 0, "unit", unit) || unit != "EUR") return "";
+  if (!jsonNumber(cm, 0, "trend", value) && !jsonNumber(cm, 0, "avg", value)) return "";
+  if (value <= 0) return "";
+  String price = String(value, 2);
+  price.replace('.', ',');
+  return price + " €";
+}
+
 static bool fetchRandomCard(Card& card) {
   WiFiClientSecure client;
   HTTPClient http;
@@ -123,6 +153,7 @@ static bool fetchRandomCard(Card& card) {
   jsonString(json, 0, "rarity", card.rarity);
   const int setAt = json.indexOf("\"set\":{");
   if (setAt >= 0) jsonString(json, setAt, "name", card.setName);
+  card.price = cardmarketPrice(json);
   card.imageUrl = image + "/high.jpg";
   return true;
 }
@@ -209,6 +240,7 @@ bool pokemonRefresh() {
         prefs.putString("pkset", card.setName);
         prefs.putString("pknum", card.number);
         prefs.putString("pkrar", card.rarity);
+        prefs.putString("pkprice", card.price);
         prefs.putBool("pkhave", true);
         ok = true;
       }
@@ -267,21 +299,32 @@ void drawPokemonPanel(bool portrait) {
     return;
   }
 
+  // Lo spazio sotto la carta (circa 200 px) e' riempito dal basso: il prezzo, in grande, e'
+  // l'ultima riga; senza prezzo le altre righe scendono per restare centrate.
+  const int maxW = cw - 40;
+  const String price = prefs.getString("pkprice", "");
+  const int shift = price.length() > 0 ? 0 : 20;
   String line;
+
   const String name = prefs.getString("pkname", "");
-  if (wrapText(name, FS_QUOTE_M, cw - 40, &line, 1) > 0) {
-    drawText(line.c_str(), cw / 2, ch - 112, TC_DATUM, FS_QUOTE_M, C_TEXT, 0);
+  const uint16_t nameSize = estimateTextWidth(name, FS_QUOTE_L) <= maxW ? FS_QUOTE_L : FS_QUOTE_M;
+  if (wrapText(name, nameSize, maxW, &line, 1) > 0) {
+    drawText(line.c_str(), cw / 2, ch - 194 + shift, TC_DATUM, nameSize, C_TEXT, 0);
   }
 
   String info = prefs.getString("pkset", "");
   const String number = prefs.getString("pknum", "");
   if (number.length() > 0) info += (info.length() > 0 ? " · #" : "#") + number;
-  if (wrapText(info, FS_LABEL, cw - 40, &line, 1) > 0) {
-    drawText(line.c_str(), cw / 2, ch - 66, TC_DATUM, FS_LABEL, C_TEXT_SOFT, 0);
+  if (wrapText(info, FS_LABEL, maxW, &line, 1) > 0) {
+    drawText(line.c_str(), cw / 2, ch - 140 + shift, TC_DATUM, FS_LABEL, C_TEXT_SOFT, 0);
   }
 
   const String rarity = prefs.getString("pkrar", "");
-  if (rarity.length() > 0) {
-    drawText(rarity.c_str(), cw / 2, ch - 38, TC_DATUM, FS_SMALL, C_TEXT_SOFT, 0);
+  if (wrapText(rarity, FS_LABEL, maxW, &line, 1) > 0) {
+    drawText(line.c_str(), cw / 2, ch - 108 + shift, TC_DATUM, FS_LABEL, C_TEXT_SOFT, 0);
+  }
+
+  if (price.length() > 0 && wrapText(price, FS_VALUE, maxW, &line, 1) > 0) {
+    drawText(line.c_str(), cw / 2, ch - 74, TC_DATUM, FS_VALUE, C_TEXT, 0);
   }
 }

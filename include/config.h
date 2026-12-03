@@ -126,7 +126,7 @@
 // ---------- Carta Pokemon ----------
 // Pagina a tutto schermo e in verticale (come il calendario annuale: CALENDAR_ROTATE_CW sceglie
 // il verso): a ogni visita si scarica una carta Pokemon casuale dall'API di TCGdex (immagine,
-// nome, serie, numero e rarita'); l'indirizzo restituisce una carta a caso. Resta sulla
+// nome, serie, numero, rarita' e quotazione Cardmarket in euro (se disponibile); l'indirizzo restituisce una carta a caso. Resta sulla
 // pagina senza tornare alla Home.
 #define POKEMON_URL "https://api.tcgdex.net/v2/en/random/card"
 
