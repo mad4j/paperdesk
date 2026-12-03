@@ -183,6 +183,38 @@ static uint8_t* scaleBox(const uint8_t* src, int sw, int sh, int dw, int dh) {
   return dst;
 }
 
+// Le carte con gli angoli arrotondati hanno nel JPEG gli angoli neri: si colorano di bianco,
+// come lo sfondo della pagina. Per ogni angolo scuro si prende la zona collegata all'angolo,
+// dello stesso grigio, fuori da un quarto di cerchio (il raggio reale e' circa il 4% della
+// larghezza; le carte con gli angoli quadrati hanno gia' il bordo chiaro e non cambiano).
+static void whitenRoundedCorners(uint8_t* gray, int w, int h) {
+  const int MAX_R = 40;
+  const int R = min(min(max(8, w * 6 / 100), min(w, h) / 2), MAX_R);
+  for (int corner = 0; corner < 4; corner++) {
+    const bool right = corner & 1, bottom = corner & 2;
+    auto at = [&](int dx, int dy) -> uint8_t& {
+      return gray[(size_t)(bottom ? h - 1 - dy : dy) * w + (right ? w - 1 - dx : dx)];
+    };
+    const int base = at(0, 0);
+    if (base > 60) continue;
+    bool painted[MAX_R][MAX_R] = {};
+    for (int dy = 0; dy < R; dy++) {
+      for (int dx = 0; dx < R; dx++) {
+        const float ex = dx + 0.5f - R, ey = dy + 0.5f - R;
+        if (ex * ex + ey * ey <= (float)R * R) continue;
+        const bool linked = (dx == 0 && dy == 0) || (dx > 0 && painted[dy][dx - 1]) ||
+                            (dy > 0 && painted[dy - 1][dx]);
+        if (linked && abs((int)at(dx, dy) - base) <= 24) painted[dy][dx] = true;
+      }
+    }
+    for (int dy = 0; dy < R; dy++) {
+      for (int dx = 0; dx < R; dx++) {
+        if (painted[dy][dx]) at(dx, dy) = 255;
+      }
+    }
+  }
+}
+
 static bool convertAndStore(const char* jpeg, size_t len) {
   int w = 0, h = 0, comp = 0;
   uint8_t* gray = stbi_load_from_memory((const uint8_t*)jpeg, (int)len, &w, &h, &comp, 1);
@@ -190,6 +222,7 @@ static bool convertAndStore(const char* jpeg, size_t len) {
 
   bool ok = false;
   if (w >= 2 && h >= 1) {
+    whitenRoundedCorners(gray, w, h);
     int dw = w, dh = h;
     if ((int64_t)w * CARD_MAX_H > (int64_t)h * CARD_MAX_W) {
       if (w > CARD_MAX_W) {
@@ -299,32 +332,34 @@ void drawPokemonPanel(bool portrait) {
     return;
   }
 
-  // Lo spazio sotto la carta (circa 200 px) e' riempito dal basso: il prezzo, in grande, e'
-  // l'ultima riga; senza prezzo le altre righe scendono per restare centrate.
+  // Lo spazio sotto la carta (circa 200 px) ospita il nome in grande e tre righe piccole;
+  // senza prezzo le righe scendono per restare centrate.
   const int maxW = cw - 40;
   const String price = prefs.getString("pkprice", "");
-  const int shift = price.length() > 0 ? 0 : 20;
+  const int shift = price.length() > 0 ? 0 : 15;
   String line;
 
   const String name = prefs.getString("pkname", "");
-  const uint16_t nameSize = estimateTextWidth(name, FS_QUOTE_L) <= maxW ? FS_QUOTE_L : FS_QUOTE_M;
+  uint16_t nameSize = FS_VALUE;
+  if (estimateTextWidth(name, nameSize) > maxW) nameSize = FS_QUOTE_L;
+  if (estimateTextWidth(name, nameSize) > maxW) nameSize = FS_QUOTE_M;
   if (wrapText(name, nameSize, maxW, &line, 1) > 0) {
-    drawText(line.c_str(), cw / 2, ch - 194 + shift, TC_DATUM, nameSize, C_TEXT, 0);
+    drawText(line.c_str(), cw / 2, ch - 192 + shift, TC_DATUM, nameSize, C_TEXT, 0);
   }
 
   String info = prefs.getString("pkset", "");
   const String number = prefs.getString("pknum", "");
   if (number.length() > 0) info += (info.length() > 0 ? " · #" : "#") + number;
   if (wrapText(info, FS_LABEL, maxW, &line, 1) > 0) {
-    drawText(line.c_str(), cw / 2, ch - 140 + shift, TC_DATUM, FS_LABEL, C_TEXT_SOFT, 0);
+    drawText(line.c_str(), cw / 2, ch - 128 + shift, TC_DATUM, FS_LABEL, C_TEXT_SOFT, 0);
   }
 
   const String rarity = prefs.getString("pkrar", "");
   if (wrapText(rarity, FS_LABEL, maxW, &line, 1) > 0) {
-    drawText(line.c_str(), cw / 2, ch - 108 + shift, TC_DATUM, FS_LABEL, C_TEXT_SOFT, 0);
+    drawText(line.c_str(), cw / 2, ch - 98 + shift, TC_DATUM, FS_LABEL, C_TEXT_SOFT, 0);
   }
 
-  if (price.length() > 0 && wrapText(price, FS_VALUE, maxW, &line, 1) > 0) {
-    drawText(line.c_str(), cw / 2, ch - 74, TC_DATUM, FS_VALUE, C_TEXT, 0);
+  if (price.length() > 0 && wrapText(price, FS_LABEL, maxW, &line, 1) > 0) {
+    drawText(line.c_str(), cw / 2, ch - 68, TC_DATUM, FS_LABEL, C_TEXT_SOFT, 0);
   }
 }
