@@ -183,33 +183,30 @@ static uint8_t* scaleBox(const uint8_t* src, int sw, int sh, int dw, int dh) {
   return dst;
 }
 
-// Le carte con gli angoli arrotondati hanno nel JPEG gli angoli neri: si colorano di bianco,
-// come lo sfondo della pagina. Per ogni angolo scuro si prende la zona collegata all'angolo,
-// dello stesso grigio, fuori da un quarto di cerchio (il raggio reale e' circa il 4% della
-// larghezza; le carte con gli angoli quadrati hanno gia' il bordo chiaro e non cambiano).
+// Le carte con gli angoli arrotondati hanno nel JPEG gli angoli neri, con il bordo sfumato:
+// si portano a bianco, come lo sfondo della pagina. In ogni angolo scuro, fuori da un quarto
+// di cerchio piu' largo di quello reale (circa il 4% della larghezza), ogni pixel e' una
+// miscela tra il nero dell'angolo e il bordo della carta: si stima la parte di carta e il
+// resto diventa bianco. Dove c'e' solo bordo (parte = 1) il pixel non cambia, come nelle
+// carte con gli angoli quadrati, che hanno gia' l'angolo chiaro.
 static void whitenRoundedCorners(uint8_t* gray, int w, int h) {
-  const int MAX_R = 40;
-  const int R = min(min(max(8, w * 6 / 100), min(w, h) / 2), MAX_R);
+  const int R = min(max(8, w * 7 / 100), min(w, h) / 2);
   for (int corner = 0; corner < 4; corner++) {
     const bool right = corner & 1, bottom = corner & 2;
     auto at = [&](int dx, int dy) -> uint8_t& {
       return gray[(size_t)(bottom ? h - 1 - dy : dy) * w + (right ? w - 1 - dx : dx)];
     };
     const int base = at(0, 0);
-    if (base > 60) continue;
-    bool painted[MAX_R][MAX_R] = {};
+    const int edge = at(min(R + 4, w - 1), min(3, h - 1));  // bordo della carta, dopo l'arco
+    if (base > 60 || edge - base < 40) continue;
     for (int dy = 0; dy < R; dy++) {
       for (int dx = 0; dx < R; dx++) {
         const float ex = dx + 0.5f - R, ey = dy + 0.5f - R;
         if (ex * ex + ey * ey <= (float)R * R) continue;
-        const bool linked = (dx == 0 && dy == 0) || (dx > 0 && painted[dy][dx - 1]) ||
-                            (dy > 0 && painted[dy - 1][dx]);
-        if (linked && abs((int)at(dx, dy) - base) <= 24) painted[dy][dx] = true;
-      }
-    }
-    for (int dy = 0; dy < R; dy++) {
-      for (int dx = 0; dx < R; dx++) {
-        if (painted[dy][dx]) at(dx, dy) = 255;
+        uint8_t& px = at(dx, dy);
+        const int part = constrain((px - base) * 256 / (edge - base), 0, 256);
+        const int mixed = 255 - part * (255 - edge) / 256;  // carta di grigio `edge` su bianco
+        if (mixed > px) px = min(mixed, 255);
       }
     }
   }
