@@ -337,11 +337,11 @@ void drawPokemonPanel(bool portrait) {
   String line;
 
   const String name = prefs.getString("pkname", "");
-  uint16_t nameSize = FS_VALUE;
+  uint16_t nameSize = FS_CARD_NAME;
   if (estimateTextWidth(name, nameSize) > maxW) nameSize = FS_QUOTE_L;
   if (estimateTextWidth(name, nameSize) > maxW) nameSize = FS_QUOTE_M;
   if (wrapText(name, nameSize, maxW, &line, 1) > 0) {
-    drawText(line.c_str(), cw / 2, ch - 192 + shift, TC_DATUM, nameSize, C_TEXT, 0);
+    drawText(line.c_str(), cw / 2, ch - 188 + shift, TC_DATUM, nameSize, C_TEXT, 0);
   }
 
   String info = prefs.getString("pkset", "");

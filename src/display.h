@@ -31,6 +31,7 @@ constexpr uint16_t FS_MINI = 18;  // mesi del calendario annuale
 constexpr uint16_t FS_QUOTE_L = 40;  // citazioni, dalla piu' grande alla piu' piccola
 constexpr uint16_t FS_QUOTE_M = 32;
 constexpr uint16_t FS_QUOTE_S = 26;
+constexpr uint16_t FS_CARD_NAME = 50;  // nome della carta Pokemon
 
 // `all` false: solo i corpi della barra in alto (vedi ensureAllFonts).
 void initFonts(bool all = true);

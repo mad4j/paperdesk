@@ -18,6 +18,9 @@
 // BATTERY_CHARGING_MV oppure se sale di almeno BATTERY_RISE_MV in ~5 minuti.
 #define BATTERY_CHARGING_MV 4250
 #define BATTERY_RISE_MV 20
+// Durante la carica il livello mostrato si stima: ultimo valore a riposo piu' questa
+// percentuale per ora di carica (la tensione misurata in carica non e' attendibile).
+#define BATTERY_CHARGE_PCT_PER_HOUR 40
 
 // ---------- Risparmio energetico ----------
 // Frequenza della CPU in MHz (minimo 80, richiesto dal WiFi). Default ESP32: 240.

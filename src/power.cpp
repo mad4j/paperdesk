@@ -42,8 +42,19 @@ static int pctFromMv(int mv) {
   return BATTERY_CURVE[i - 1].pct + (mv - BATTERY_CURVE[i - 1].mv) * dp / dmv;
 }
 
+// Durante la carica la tensione misurata e' gonfiata dalla corrente del caricabatterie (a
+// meta' carica si legge gia' ~100%) e l'M5Paper non ha un misuratore di carica: il livello si
+// stima dall'ultimo valore a riposo piu' il tempo trascorso in carica, senza superare quello
+// dedotto dalla tensione. Lo stato sta in memoria RTC per sopravvivere al deep sleep.
+static RTC_DATA_ATTR int restPct = -1;          // ultimo livello misurato non in carica
+static RTC_DATA_ATTR int32_t chargeSince = 0;   // rtcSeconds() all'inizio della carica
+
 int batteryPct() {
-  return pctFromMv(batteryMv());
+  const int pct = pctFromMv(batteryMv());
+  if (!charging || restPct < 0 || chargeSince == 0 || !rtcPlausible()) return pct;
+  const int32_t seconds = max((int32_t)0, rtcSeconds() - chargeSince);
+  const int estimate = restPct + (int)((int64_t)seconds * BATTERY_CHARGE_PCT_PER_HOUR / 3600);
+  return min(min(estimate, 100), pct);
 }
 
 int batteryMillivolts() {
@@ -66,7 +77,9 @@ void updateCharging() {
 
   int mv = batteryMv();
   const bool wasCharging = charging;
+  int oldMv = mv;  // lettura piu' vecchia: la tensione non era ancora salita per la carica
   if (count == N) {
+    oldMv = hist[0];
     int delta = mv - hist[0];
     if (delta >= BATTERY_RISE_MV) charging = true;
     else if (delta <= -BATTERY_RISE_MV / 2) charging = false;
@@ -76,6 +89,12 @@ void updateCharging() {
     hist[count++] = mv;
   }
   if (mv >= BATTERY_CHARGING_MV) charging = true;
+  if (!charging) {
+    restPct = pctFromMv(oldMv);
+    chargeSince = 0;
+  } else if (!wasCharging || chargeSince == 0) {
+    chargeSince = rtcPlausible() ? rtcSeconds() : 0;
+  }
   // all'inizio della ricarica il WiFi non pesa sulla batteria: si risincronizza l'orologio,
   // al massimo una volta all'ora
   if (charging && !wasCharging && lastSyncOk &&
