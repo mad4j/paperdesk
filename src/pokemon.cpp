@@ -135,7 +135,7 @@ static String cardmarketPrice(const String& json, int& trendPct) {
   if (!jsonString(cm, 0, "unit", unit) || unit != "EUR") return "";
   if (!jsonNumber(cm, 0, "trend", value) && !jsonNumber(cm, 0, "avg", value)) return "";
   if (value <= 0) return "";
-  if (jsonNumber(cm, 0, "avg30", avg30) && avg30 > 0) {
+  if (value > 1.0f && jsonNumber(cm, 0, "avg30", avg30) && avg30 > 0) {
     trendPct = constrain((int)lroundf((value - avg30) / avg30 * 100), -999, 999);
   }
   String price = String(value, 2);
@@ -327,28 +327,21 @@ static void drawPokeball(int cx, int cy, int r) {
   }
 }
 
-// Prezzo centrato in `cx` seguito dall'andamento rispetto alla media a 30 giorni: triangolo
-// verso l'alto o il basso e variazione percentuale (un trattino se e' sotto l'1%).
+// Prezzo centrato in `cx` seguito dall'icona dell'andamento rispetto alla media a 30 giorni:
+// triangolo verso l'alto o il basso, un trattino se la variazione e' sotto l'1%.
 static void drawPrice(int cx, int y, const String& price, int trendPct) {
   if (trendPct == NO_TREND) {
     drawText(price.c_str(), cx, y, TC_DATUM, FS_LABEL, C_TEXT_SOFT, 0);
     return;
   }
   const int dir = trendPct >= 1 ? 1 : (trendPct <= -1 ? -1 : 0);
-  char pct[16];
-  if (dir == 0) snprintf(pct, sizeof(pct), "stabile");
-  else snprintf(pct, sizeof(pct), "%+d%%", trendPct);
-  const String suffix = String(pct) + " in 30 g";
-  const int icon = 14, gap = 14, inner = 7;
-  const int total = estimateTextWidth(price, FS_LABEL) + gap + icon + inner +
-                    estimateTextWidth(suffix, FS_LABEL);
-  int x = cx - total / 2;
+  const int icon = 14, gap = 10;
+  int x = cx - (estimateTextWidth(price, FS_LABEL) + gap + icon) / 2;
   x += drawText(price.c_str(), x, y, TL_DATUM, FS_LABEL, C_TEXT_SOFT, 0) + gap;
   const int mid = y + FS_LABEL / 2 + 3;  // centro verticale delle cifre
   if (dir > 0) canvas.fillTriangle(x, mid + 6, x + icon, mid + 6, x + icon / 2, mid - 7, C_TEXT);
   else if (dir < 0) canvas.fillTriangle(x, mid - 6, x + icon, mid - 6, x + icon / 2, mid + 7, C_TEXT);
   else canvas.fillRect(x, mid - 1, icon, 3, C_TEXT);
-  drawText(suffix.c_str(), x + icon + inner, y, TL_DATUM, FS_LABEL, C_TEXT_SOFT, 0);
 }
 
 void drawPokemonPanel(bool portrait) {

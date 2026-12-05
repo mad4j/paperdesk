@@ -4,8 +4,8 @@
 
 // Carta Pokemon casuale (da TCGdex, https://tcgdex.dev): a ogni visita della pagina se ne
 // scarica una nuova, ridotta a 16 grigi e salvata in flash (LittleFS); nome, serie, rarita',
-// quotazione in euro e andamento rispetto alla media a 30 giorni stanno in NVS, quindi l'ultima
-// carta si vede anche senza rete e dopo un riavvio.
+// quotazione in euro e, se supera 1 €, icona dell'andamento rispetto alla media a 30 giorni
+// stanno in NVS, quindi l'ultima carta si vede anche senza rete e dopo un riavvio.
 
 extern int32_t minutesToPokemon;  // minuti prima del prossimo tentativo di download
 
