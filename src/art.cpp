@@ -1,6 +1,6 @@
 // Pagina "Arte": una composizione di arte generativa a tutto schermo, senza barra in alto.
 // Ogni volta che si apre la pagina, e ogni ART_REFRESH_MIN minuti, si sceglie il successivo
-// di sedici algoritmi, con un seme casuale; seme e algoritmo restano in memoria RTC, cosi'
+// di sedici algoritmi (in ordine casuale), con un seme casuale; seme e algoritmo restano in memoria RTC, cosi'
 // ogni altro ridisegno produce esattamente la stessa immagine. Linee, cerchi e bordi si
 // disegnano con antialiasing (sfumando tra i 16 grigi del pannello).
 
@@ -33,6 +33,8 @@ enum Algo {
 
 static RTC_DATA_ATTR uint32_t artSeed = 1;
 static RTC_DATA_ATTR int artAlgo = ALGO_COUNT - 1;
+static RTC_DATA_ATTR uint8_t artDeck[ALGO_COUNT];
+static RTC_DATA_ATTR int artDeckPos = ALGO_COUNT;  // mazzo esaurito: al primo avvio si rimescola
 
 // Con `inverted` l'immagine e' in negativo (sfondo scuro).
 static bool inverted = false;
@@ -662,8 +664,21 @@ static void drawHalftone() {
 
 // ---------- pagina ----------
 
+// Ordine casuale "a mazzo": ogni algoritmo esce una volta per giro, poi si rimescola
+// (senza ripetere subito l'ultimo uscito).
 void artNext() {
-  artAlgo = (artAlgo + 1) % ALGO_COUNT;
+  if (artDeckPos >= ALGO_COUNT) {
+    for (int i = 0; i < ALGO_COUNT; i++) artDeck[i] = i;
+    for (int i = ALGO_COUNT - 1; i > 0; i--) {
+      int j = esp_random() % (i + 1);
+      int t = artDeck[i]; artDeck[i] = artDeck[j]; artDeck[j] = t;
+    }
+    if (artDeck[0] == artAlgo) {
+      int t = artDeck[0]; artDeck[0] = artDeck[ALGO_COUNT - 1]; artDeck[ALGO_COUNT - 1] = t;
+    }
+    artDeckPos = 0;
+  }
+  artAlgo = artDeck[artDeckPos++];
   artSeed = esp_random();
 }
 
