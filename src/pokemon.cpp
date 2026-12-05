@@ -61,8 +61,11 @@ bool pokemonDue() {
 //  JSON della carta
 // ---------------------------------------------------------------------
 
+static const int NO_TREND = 9999;  // valore salvato quando manca la media a 30 giorni
+
 struct Card {
   String name, setName, number, rarity, imageUrl, price;
+  int trendPct = NO_TREND;
 };
 
 static void appendUtf8(String& out, uint32_t cp) {
@@ -116,8 +119,11 @@ static bool jsonNumber(const String& json, int from, const char* key, float& out
 }
 
 // Quotazione Cardmarket in euro (tendenza, altrimenti media), es. "12,50 €"; vuota se manca.
-// Il "pricing" della carta e' l'ultimo del JSON: i precedenti sono quelli delle varianti.
-static String cardmarketPrice(const String& json) {
+// `trendPct` e' la variazione percentuale rispetto alla media degli ultimi 30 giorni
+// (NO_TREND se non c'e' il dato). Il "pricing" della carta e' l'ultimo del JSON: i
+// precedenti sono quelli delle varianti.
+static String cardmarketPrice(const String& json, int& trendPct) {
+  trendPct = NO_TREND;
   const int pricingAt = json.lastIndexOf("\"pricing\":");
   if (pricingAt < 0) return "";
   const int cmAt = json.indexOf("\"cardmarket\":{", pricingAt);
@@ -125,10 +131,13 @@ static String cardmarketPrice(const String& json) {
   const int cmEnd = json.indexOf('}', cmAt);
   const String cm = json.substring(cmAt, cmEnd < 0 ? json.length() : cmEnd);
   String unit;
-  float value;
+  float value, avg30;
   if (!jsonString(cm, 0, "unit", unit) || unit != "EUR") return "";
   if (!jsonNumber(cm, 0, "trend", value) && !jsonNumber(cm, 0, "avg", value)) return "";
   if (value <= 0) return "";
+  if (jsonNumber(cm, 0, "avg30", avg30) && avg30 > 0) {
+    trendPct = constrain((int)lroundf((value - avg30) / avg30 * 100), -999, 999);
+  }
   String price = String(value, 2);
   price.replace('.', ',');
   return price + " €";
@@ -153,7 +162,7 @@ static bool fetchRandomCard(Card& card) {
   jsonString(json, 0, "rarity", card.rarity);
   const int setAt = json.indexOf("\"set\":{");
   if (setAt >= 0) jsonString(json, setAt, "name", card.setName);
-  card.price = cardmarketPrice(json);
+  card.price = cardmarketPrice(json, card.trendPct);
   card.imageUrl = image + "/high.jpg";
   return true;
 }
@@ -271,6 +280,7 @@ bool pokemonRefresh() {
         prefs.putString("pknum", card.number);
         prefs.putString("pkrar", card.rarity);
         prefs.putString("pkprice", card.price);
+        prefs.putInt("pktrend", card.trendPct);
         prefs.putBool("pkhave", true);
         ok = true;
       }
@@ -317,6 +327,30 @@ static void drawPokeball(int cx, int cy, int r) {
   }
 }
 
+// Prezzo centrato in `cx` seguito dall'andamento rispetto alla media a 30 giorni: triangolo
+// verso l'alto o il basso e variazione percentuale (un trattino se e' sotto l'1%).
+static void drawPrice(int cx, int y, const String& price, int trendPct) {
+  if (trendPct == NO_TREND) {
+    drawText(price.c_str(), cx, y, TC_DATUM, FS_LABEL, C_TEXT_SOFT, 0);
+    return;
+  }
+  const int dir = trendPct >= 1 ? 1 : (trendPct <= -1 ? -1 : 0);
+  char pct[16];
+  if (dir == 0) snprintf(pct, sizeof(pct), "stabile");
+  else snprintf(pct, sizeof(pct), "%+d%%", trendPct);
+  const String suffix = String(pct) + " in 30 g";
+  const int icon = 14, gap = 14, inner = 7;
+  const int total = estimateTextWidth(price, FS_LABEL) + gap + icon + inner +
+                    estimateTextWidth(suffix, FS_LABEL);
+  int x = cx - total / 2;
+  x += drawText(price.c_str(), x, y, TL_DATUM, FS_LABEL, C_TEXT_SOFT, 0) + gap;
+  const int mid = y + FS_LABEL / 2 + 3;  // centro verticale delle cifre
+  if (dir > 0) canvas.fillTriangle(x, mid + 6, x + icon, mid + 6, x + icon / 2, mid - 7, C_TEXT);
+  else if (dir < 0) canvas.fillTriangle(x, mid - 6, x + icon, mid - 6, x + icon / 2, mid + 7, C_TEXT);
+  else canvas.fillRect(x, mid - 1, icon, 3, C_TEXT);
+  drawText(suffix.c_str(), x + icon + inner, y, TL_DATUM, FS_LABEL, C_TEXT_SOFT, 0);
+}
+
 void drawPokemonPanel(bool portrait) {
   const int cw = portrait ? H : W, ch = portrait ? W : H;
   if (downloadPending()) {
@@ -356,7 +390,5 @@ void drawPokemonPanel(bool portrait) {
     drawText(line.c_str(), cw / 2, ch - 98 + shift, TC_DATUM, FS_LABEL, C_TEXT_SOFT, 0);
   }
 
-  if (price.length() > 0 && wrapText(price, FS_LABEL, maxW, &line, 1) > 0) {
-    drawText(line.c_str(), cw / 2, ch - 68, TC_DATUM, FS_LABEL, C_TEXT_SOFT, 0);
-  }
+  if (price.length() > 0) drawPrice(cw / 2, ch - 68, price, prefs.getInt("pktrend", NO_TREND));
 }
