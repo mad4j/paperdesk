@@ -7,7 +7,7 @@
 #define TZ_INFO "CET-1CEST,M3.5.0,M10.5.0/3"
 
 // Ogni quante ore risincronizzare l'orologio via NTP (all'avvio avviene sempre).
-#define CLOCK_SYNC_HOURS 24
+#define CLOCK_SYNC_HOURS 1
 
 // ---------- Sensore ----------
 // Il sensore SHT30 interno tende a leggere un po' "caldo": correggi qui (gradi C).
